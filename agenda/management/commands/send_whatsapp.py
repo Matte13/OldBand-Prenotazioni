@@ -10,7 +10,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from agenda.models import Outbox
+from agenda.continuity import service_dispatch_lock
+from agenda.models import Outbox, ServiceMode
 
 
 class Command(BaseCommand):
@@ -36,6 +37,12 @@ class Command(BaseCommand):
         return job
 
     def send_one(self):
+        with service_dispatch_lock():
+            if ServiceMode.is_manual():
+                return False
+            return self.dispatch()
+
+    def dispatch(self):
         job = self.claim()
         if not job:
             return False

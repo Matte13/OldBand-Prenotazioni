@@ -2,6 +2,7 @@
 {% block content %}
 <div class="calendar-heading">
 <h1>Calendario</h1>
+{% if request.user.is_staff %}<a class="btn btn-light ms-lg-auto" href="{% url 'closures' %}?date={{ day|date:'Y-m-d' }}">Chiusure</a>{% endif %}
 <nav class="view-switch" aria-label="Vista calendario">
 {% for label, href, selected in navigation %}<a class="btn {% if selected %}btn-primary{% else %}btn-light{% endif %}" href="{{ href }}"{% if selected %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>

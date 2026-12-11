@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Continuità delle prenotazioni{% endblock %}
+{% block content %}
+<a href="{% url 'calendar' %}">‹ Calendario</a>
+<h1 class="mt-3">Continuità delle prenotazioni</h1>
+<section class="panel editor mt-3">
+<h2>{% if manual_only %}Solo prenotazioni manuali{% else %}Modalità normale{% endif %}</h2>
+<p class="mt-3">Puoi sempre inserire una prenotazione dal calendario. La modalità manuale sospende le risposte e gli invii automatici WhatsApp. Le notifiche e gli inviti sospesi durante il guasto non partiranno alla riattivazione.</p>
+{% if not wa_enabled %}<p class="text-secondary">L’invio WhatsApp è disabilitato nella configurazione del server.</p>{% endif %}
+<form method="post">{% csrf_token %}
+{% if manual_only %}<button class="btn btn-primary" name="mode" value="auto">Torna alla modalità normale</button>
+{% else %}<button class="btn btn-warning" name="mode" value="manual">Attiva solo prenotazioni manuali</button>{% endif %}
+</form>
+</section>
+<section class="panel editor mt-3">
+<h2>Ripristina il telefono fisso</h2>
+<ol class="mt-3">
+<li>Sfila da <strong>FXS1</strong> del Grandstream il cavo che va al telefono.</li>
+<li>Libera <strong>Phone1</strong> del modem TIM scollegando il cavo che va a <strong>FXO1</strong> del Grandstream.</li>
+<li>Collega il cavo del telefono a <strong>Phone1</strong>. Lascia acceso il modem e chiama il fisso dal cellulare per verificare lo squillo.</li>
+</ol>
+<div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="{% url 'new' %}">Aggiungi prenotazione</a><a class="btn btn-light" href="{% static 'foglio-emergenza-a4.pdf' %}" download>Scarica foglio A4</a></div>
+</section>
+{% endblock %}

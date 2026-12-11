@@ -1,6 +1,6 @@
 # Old Band — Agenda prenotazioni
 
-**Versione 1.0.1.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+**Versione 1.0.2.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
 
 ## Prova locale
 
@@ -50,3 +50,11 @@ Fai riprodurre al menu il testo di consenso già concordato. L'app accetta `call
 ## Verifiche
 
 `python manage.py test` controlla autenticazione, calendario, capienze, PDF e webhook con dati fittizi. Prima di aprire ai clienti prova una chiamata reale via FXO, un tasto diverso da 1, un numero nascosto, una notifica ripetuta e la continuità del fisso ad Aruba irraggiungibile. Verifica infine invito, prenotazione, spostamento e cancellazione con il numero WhatsApp di test.
+
+## Continuità del servizio
+
+Dal menu **Continuità**, un utente staff può attivare **Solo prenotazioni manuali**. Il calendario e il PDF restano utilizzabili. L'app sospende gli inviti e la conversazione automatica su WhatsApp, conserva le prenotazioni già registrate e non ripropone gli inviti scartati al ritorno alla modalità normale. Un invio già trasmesso non è richiamabile.
+
+Per ripristinare il fisso, sposta il cavo del telefono da **FXS1** del Grandstream a **Phone1** del modem TIM dopo avere scollegato da Phone1 il cavo diretto a FXO1. Il modem e la linea TIM devono essere operativi. Se anche l'agenda Aruba è irraggiungibile, usa il PDF recente e annota a parte le nuove richieste da verificare al ripristino.
+
+Il [foglio A4 per il personale](agenda/static/foglio-emergenza-a4.pdf) è scaricabile anche dalla schermata Continuità. Stampane una copia e compila indirizzo, referente e posizione del PDF della serata.

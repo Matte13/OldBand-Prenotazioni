@@ -13,7 +13,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .booking import SLOTS, BookingError, automatic_reason, cancel_booking, phone_key, save_booking
-from .models import Booking, Conversation, Day, Outbox, Receipt
+from .models import Booking, Conversation, Day, Outbox, Receipt, ServiceMode
 
 MENU = "Scrivi PRENOTA per una nuova prenotazione, SPOSTA per cambiarla o CANCELLA per annullarla."
 
@@ -54,8 +54,9 @@ def grandstream(request):
             return JsonResponse({"status": 0})
         if phonenumbers_mobile(phone):
             key = "pbx:" + hashlib.sha256(session.encode()).hexdigest()
+            mode = ServiceMode.locked()
             _, new = Receipt.objects.get_or_create(key=key)
-            if new:
+            if new and not mode.manual_only:
                 enqueue(phone, template=True)
     return JsonResponse({"status": 0})
 
@@ -209,8 +210,9 @@ def receive_message(incoming):
         content = (interactive.get("button_reply") or interactive.get("list_reply") or {}).get("id")
     if not isinstance(content, str):
         return
+    mode = ServiceMode.locked()
     _, new = Receipt.objects.get_or_create(key="wa:" + hashlib.sha256(ident.encode()).hexdigest())
-    if not new:
+    if not new or mode.manual_only:
         return
     Conversation.objects.get_or_create(phone=phone)
     chat = Conversation.objects.select_for_update().get(phone=phone)

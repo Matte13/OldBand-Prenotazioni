@@ -12,6 +12,7 @@ urlpatterns = [
     path("prenotazioni/<int:pk>/", views.detail, name="detail"),
     path("prenotazioni/<int:pk>/modifica/", views.edit_booking, name="edit"),
     path("prenotazioni/<int:pk>/cancella/", views.cancel, name="cancel"),
+    path("continuita/", views.continuity, name="continuity"),
     path("chiusure/", views.closures, name="closures"),
     path("chiusure/salva/", views.closure, name="closure"),
     path("pdf/<str:day>/", views.pdf, name="pdf"),

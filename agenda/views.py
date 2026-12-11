@@ -19,14 +19,16 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 
 from .booking import NIGHT_LIMIT, SLOTS, BookingError, cancel_booking, save_booking
-from .models import Booking, Day
+from .continuity import set_manual_mode
+from .models import Booking, Day, ServiceMode
 
 MONTHS = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
 WEEKDAYS = ("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom")
 
 
 def version_context(request):
-    return {"app_version": settings.VERSION}
+    return {"app_version": settings.VERSION,
+        "manual_only": request.user.is_authenticated and ServiceMode.is_manual()}
 
 
 def nav_date(value):
@@ -151,6 +153,20 @@ def cancel(request, pk):
     cancel_booking(pk)
     messages.success(request, "Prenotazione cancellata.")
     return redirect(calendar_url(b.day_id))
+
+
+@login_required
+def continuity(request):
+    if not request.user.is_staff:
+        raise Http404
+    if request.method == "POST":
+        choice = request.POST.get("mode")
+        if choice not in {"manual", "auto"}:
+            return JsonResponse({"error": "Scelta non valida."}, status=400)
+        set_manual_mode(choice == "manual")
+        messages.success(request, "Modalità di servizio aggiornata.")
+        return redirect("continuity")
+    return render(request, "continuity.html", {"wa_enabled": settings.WA_ENABLED})
 
 
 @login_required

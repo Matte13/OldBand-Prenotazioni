@@ -46,3 +46,18 @@ class Outbox(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     available = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+class ServiceMode(models.Model):
+    """Single database row used to serialize automation and mode changes."""
+
+    manual_only = models.BooleanField(default=False)
+
+    @classmethod
+    def locked(cls):
+        mode, _ = cls.objects.select_for_update().get_or_create(pk=1)
+        return mode
+
+    @classmethod
+    def is_manual(cls):
+        return cls.objects.filter(pk=1, manual_only=True).exists()

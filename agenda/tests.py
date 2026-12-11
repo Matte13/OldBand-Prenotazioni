@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .booking import SLOTS, BookingError, automatic_reason, cancel_booking, save_booking
-from .models import Booking, Day, Outbox
+from .models import Booking, Conversation, Day, Outbox, ServiceMode
 
 PHONE = "+393331234567"
 
@@ -125,6 +125,42 @@ class WebhookTests(TestCase):
         signature = hmac.new(b"test-sign", message.encode(), hashlib.sha256).hexdigest()
         return self.client.post(url, message, content_type="application/json",
             headers={"X-Hub-Signature-256":"sha256="+signature})
+
+    def test_manual_mode_preserves_agenda_and_suppresses_automation(self):
+        admin = get_user_model().objects.create_user("staff", is_staff=True)
+        other = get_user_model().objects.create_user("other")
+        self.send(10, "PRENOTA")
+        url = reverse("continuity")
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(url, {"mode": "manual"}).status_code, 404)
+        self.client.force_login(admin)
+        self.assertEqual(self.client.post(url, {"mode": "manual"}).status_code, 302)
+        self.assertTrue(ServiceMode.is_manual())
+        self.assertEqual(Outbox.objects.get().status, "suppressed")
+        self.assertEqual(Conversation.objects.get().state, "menu")
+        self.assertContains(self.client.get("/"), "Solo prenotazioni manuali")
+        self.send(11, "PRENOTA")
+        self.assertEqual(Outbox.objects.count(), 1)
+        payload = {"event": "callDTMF", "eventBody": "1", "callInfo": {
+            "caller_num": PHONE, "session": "paused", "action_type": "IVR[7000]"}}
+        auth = "Basic " + base64.b64encode(b"pbx:unique-test").decode()
+        def pbx():
+            return self.client.post(reverse("grandstream"), payload, content_type="application/json",
+                headers={"Authorization": auth})
+        self.assertEqual(pbx().status_code, 200)
+        self.assertEqual(Outbox.objects.count(), 1)
+        date = timezone.localdate() + timedelta(days=3)
+        response = self.client.post(reverse("new"), {"date":date.isoformat(), "name":"Manuela",
+            "phone":PHONE, "guests":"3", "slot":"20:15"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Booking.objects.count(), 1)
+        self.client.post(url, {"mode":"auto"})
+        self.assertFalse(ServiceMode.is_manual())
+        self.send(11, "PRENOTA")
+        pbx()
+        self.assertEqual(Outbox.objects.count(), 1)
+        self.send(12, "PRENOTA")
+        self.assertEqual(Outbox.objects.filter(status="pending").count(), 1)
 
     def test_whatsapp_booking_move_cancel(self):
         url = reverse("whatsapp")
