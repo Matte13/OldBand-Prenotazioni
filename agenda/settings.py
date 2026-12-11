@@ -28,12 +28,13 @@ TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP
         "django.contrib.auth.context_processors.auth", "django.contrib.messages.context_processors.messages",
         "agenda.views.version_context"],
 }}]
+SAMPLE_DATA = DEBUG and not os.getenv("POSTGRES_HOST") and os.getenv("OLD_BAND_SAMPLE") == "1"
 if os.getenv("POSTGRES_HOST"):
     DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "HOST": os.environ["POSTGRES_HOST"],
         "NAME": os.getenv("POSTGRES_DB", "oldband"), "USER": os.getenv("POSTGRES_USER", "oldband"),
         "PASSWORD": os.environ["POSTGRES_PASSWORD"], "CONN_MAX_AGE": 60}}
 elif DEBUG:
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE / "local.sqlite3"}}
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE / ("sample-december.sqlite3" if SAMPLE_DATA else "local.sqlite3")}}
 else:
     raise ImproperlyConfigured("PostgreSQL è richiesto sul server")
 LANGUAGE_CODE = "it"
@@ -57,7 +58,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
 PBX_USER = os.getenv("PBX_USER", "oldband")
 PBX_PASSWORD = os.getenv("PBX_PASSWORD", "")
 PBX_IVR = os.getenv("PBX_IVR", "")
-WA_ENABLED = os.getenv("WA_ENABLED", "0") == "1"
+WA_ENABLED = not SAMPLE_DATA and os.getenv("WA_ENABLED", "0") == "1"
 WA_TOKEN = os.getenv("WA_TOKEN", "")
 WA_SECRET = os.getenv("WA_SECRET", "")
 WA_VERIFY = os.getenv("WA_VERIFY", "")

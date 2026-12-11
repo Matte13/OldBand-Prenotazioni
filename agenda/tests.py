@@ -83,6 +83,33 @@ class AgendaTests(TestCase):
         self.assertTrue(Day.objects.get(date=self.day).closed)
         self.assertEqual(Booking.objects.filter(cancelled=False).count(), 1)
 
+    def test_calendar_controls_percentages_and_day_cards(self):
+        admin = get_user_model().objects.create_superuser("calendar-admin", password="test-pass")
+        self.client.force_login(admin)
+        for i in range(5):
+            self.booking(f"Prenotazione {i}", 11, SLOTS[i], override=True)
+        for mode in ("month", "year", "week", "day"):
+            response = self.client.get("/", {"view": mode, "date": self.day.isoformat()})
+            self.assertContains(response, "+ Aggiungi prenotazione")
+            self.assertNotContains(response, "Chiudi giornata")
+            if mode in ("month", "year"):
+                self.assertContains(response, "50%")
+                self.assertContains(response, reverse("closures"))
+                self.assertNotContains(response, "55/110")
+            else:
+                self.assertNotContains(response, reverse("closures"))
+        self.assertContains(response, 'id="fascia-1900"')
+        self.assertContains(response, "booking-card")
+        self.assertContains(response, "Prenotazione 0")
+
+    def test_occupancy_boundaries(self):
+        from .views import occupancy
+        self.assertEqual(occupancy(49, 100)["status"], "low")
+        self.assertEqual(occupancy(50, 100)["status"], "mid")
+        self.assertEqual(occupancy(75, 100)["status"], "mid")
+        self.assertEqual(occupancy(76, 100)["status"], "high")
+        self.assertEqual(occupancy(110, 110, closed=True)["status"], "closed")
+
     def test_ui_and_pdf(self):
         self.assertEqual(self.client.get("/").status_code, 302)
         get_user_model().objects.create_superuser("admin", password="admin")

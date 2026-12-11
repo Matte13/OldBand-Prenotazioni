@@ -1,5 +1,6 @@
 import calendar
 import io
+from itertools import groupby
 from datetime import date, timedelta
 from xml.sax.saxutils import escape
 
@@ -16,9 +17,9 @@ from django.views.decorators.http import require_POST
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from .booking import NIGHT_LIMIT, SLOTS, BookingError, cancel_booking, save_booking
+from .booking import NIGHT_LIMIT, SLOT_LIMIT, SLOTS, BookingError, cancel_booking, save_booking
 from .continuity import set_manual_mode
 from .models import Booking, Day, ServiceMode
 
@@ -27,7 +28,7 @@ WEEKDAYS = ("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom")
 
 
 def version_context(request):
-    return {"app_version": settings.VERSION,
+    return {"app_version": settings.VERSION, "sample_data": settings.SAMPLE_DATA,
         "manual_only": request.user.is_authenticated and ServiceMode.is_manual()}
 
 
@@ -46,6 +47,12 @@ def month_offset(day, delta):
 
 def calendar_url(day, mode="day"):
     return reverse("calendar") + f"?view={mode}&date={day.isoformat()}"
+
+
+def occupancy(guests, capacity, closed=False):
+    ratio = 100 * guests / capacity
+    status = "closed" if closed else "high" if ratio > 75 else "mid" if ratio >= 50 else "low"
+    return {"percent": ratio, "status": status}
 
 
 @login_required
@@ -80,9 +87,9 @@ def agenda(request):
     def info(d):
         bookings = groups.get(d, {})
         total = sum(b.guests for g in bookings.values() for b in g)
-        status = "closed" if d in closed else "high" if total >= 83 else "mid" if total >= 55 else "low"
-        return {"date": d, "count": total, "status": status, "closed": d in closed,
-                "href": calendar_url(d), "bookings": bookings}
+        return {"date": d, "count": total, **occupancy(total, NIGHT_LIMIT, d in closed),
+                "closed": d in closed, "href": calendar_url(d), "week_href": calendar_url(d, "week"),
+                "bookings": bookings}
 
     def month_grid(month):
         return [[info(d) if d.month == month else None for d in row]
@@ -100,7 +107,16 @@ def agenda(request):
     else:
         days = [info(start + timedelta(days=i)) for i in range((end-start).days+1)]
         data["days"] = days
-        data["rows"] = [(slot, [(x["bookings"].get(slot, []), sum(b.guests for b in x["bookings"].get(slot, [])), x["closed"]) for x in days]) for slot in SLOTS]
+        data["rows"] = []
+        for slot in SLOTS:
+            cells = []
+            for entry in days:
+                items = entry["bookings"].get(slot, [])
+                total = sum(b.guests for b in items)
+                cells.append({"date": entry["date"], "items": items, "total": total,
+                              "closed": entry["closed"], **occupancy(total, SLOT_LIMIT, entry["closed"]),
+                              "href": f'{entry["href"]}#fascia-{slot:%H%M}'})
+            data["rows"].append((slot, cells))
     return render(request, "agenda.html", data)
 
 
@@ -209,17 +225,26 @@ def pdf(request, day):
     day = nav_date(day)
     bookings = Booking.objects.filter(day_id=day, cancelled=False)
     styles = getSampleStyleSheet()
-    styles["BodyText"].fontSize = 9
-    body = [Paragraph(f"Old Band | Prenotazioni {day:%d/%m/%Y}", styles["Title"])]
-    def cell(text):
-        return Paragraph(escape(str(text)).replace("\n", "<br/>"), styles["BodyText"])
-    rows = [["Ora", "Nome", "Telefono", "Persone", "Note"]]
-    rows.extend([b.slot.strftime("%H:%M"), cell(b.name), b.phone, str(b.guests), cell(b.notes)] for b in bookings)
-    table = Table(rows, colWidths=[43, 105, 92, 48, 234], repeatRows=1)
-    table.setStyle(TableStyle([("BACKGROUND", (0,0), (-1,0), colors.HexColor("#eaf1ff")),
-        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"), ("VALIGN", (0,0), (-1,-1), "TOP"),
-        ("LINEBELOW", (0,0), (-1,-1), .3, colors.lightgrey)]))
-    body.append(table)
+    styles["BodyText"].fontSize = 10
+    logo = Image(str(settings.BASE / "agenda/static/brand/logo.png"), width=86, height=60, kind="proportional")
+    logo.hAlign = "CENTER"
+    body = [logo, Paragraph(f"Old Band | Prenotazioni {day:%d/%m/%Y}", styles["Title"]), Spacer(1, 10)]
+    for slot, members in groupby(bookings, key=lambda booking: booking.slot):
+        rows = [[slot.strftime("%H:%M"), "Persone"]]
+        rows.extend([Paragraph(escape(booking.name), styles["BodyText"]), str(booking.guests)] for booking in members)
+        table = Table(rows, colWidths=[430, 80], repeatRows=1)
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eff2f8")),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("LINEBELOW", (0, 1), (-1, -1), .25, colors.lightgrey),
+        ]))
+        body += [table, Spacer(1, 9)]
+    if len(body) == 3:
+        body.append(Paragraph("Nessuna prenotazione.", styles["BodyText"]))
     output = io.BytesIO()
     SimpleDocTemplate(output, pagesize=A4, leftMargin=35, rightMargin=35).build(body)
     output.seek(0)

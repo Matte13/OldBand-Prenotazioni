@@ -15,6 +15,7 @@
 <form method="post" action="{% url 'logout' %}" class="d-flex align-items-center gap-3">{% csrf_token %}<span class="d-none d-md-inline fw-semibold">{{ request.user.username }}</span>{% if request.user.is_staff %}<a class="btn btn-light btn-sm" href="{% url 'continuity' %}">Continuità</a>{% endif %}<button class="btn btn-outline-secondary btn-sm">Esci</button></form>
 </div></header>
 <main class="shell py-4">
+{% if sample_data %}<div class="alert alert-info py-2" role="status">Archivio di prova · <a href="{% url 'calendar' %}?view=month&amp;date=2026-12-01">Dicembre 2026</a></div>{% endif %}
 {% if manual_only %}<div class="alert alert-warning" role="status"><strong>Solo prenotazioni manuali.</strong> L’automazione WhatsApp è sospesa. {% if request.user.is_staff %}<a href="{% url 'continuity' %}">Gestisci modalità</a>{% endif %}</div>{% endif %}
 {% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}" role="status">{{ message }}</div>{% endfor %}
 {% block content %}{% endblock %}

@@ -2,10 +2,13 @@
 {% block content %}
 <div class="calendar-heading">
 <h1>Calendario</h1>
-{% if request.user.is_staff %}<a class="btn btn-light ms-lg-auto" href="{% url 'closures' %}?date={{ day|date:'Y-m-d' }}">Chiusure</a>{% endif %}
+<div class="calendar-actions">
+{% if request.user.is_staff and mode == 'year' or request.user.is_staff and mode == 'month' %}<a class="btn btn-light" href="{% url 'closures' %}?date={{ day|date:'Y-m-d' }}">Chiusure</a>{% endif %}
+<a class="btn btn-primary" href="{% url 'new' %}?date={{ day|date:'Y-m-d' }}">+ Aggiungi prenotazione</a>
 <nav class="view-switch" aria-label="Vista calendario">
 {% for label, href, selected in navigation %}<a class="btn {% if selected %}btn-primary{% else %}btn-light{% endif %}" href="{{ href }}"{% if selected %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
+</div>
 </div>
 <section class="panel">
 <header class="panel-head">
@@ -14,7 +17,6 @@
 <a class="btn btn-light" aria-label="Periodo precedente" href="{{ previous }}">‹</a>
 <a class="btn btn-light" aria-label="Periodo successivo" href="{{ following }}">›</a>
 <a class="btn btn-light" href="{{ today }}">Oggi</a>
-{% if mode == "day" and not current.closed %}<a class="btn btn-primary" href="{% url 'new' %}?date={{ day|date:'Y-m-d' }}">+ Prenota</a>{% endif %}
 </div>
 </header>
 {% if mode == 'year' %}
@@ -24,7 +26,7 @@
 <div class="month-grid compact">
 {% for name in weekdays %}<span class="weekday">{{ name }}</span>{% endfor %}
 {% for week in weeks %}{% for entry in week %}
-{% if entry %}<a href="{{ entry.href }}" class="mini-day {{ entry.status }}" aria-label="{{ entry.date|date:'j F' }}{% if entry.closed %}, chiuso{% else %}, {{ entry.count }} coperti su 110{% endif %}">{{ entry.date.day }}</a>{% else %}<span></span>{% endif %}
+{% if entry %}<a href="{{ entry.href }}" class="mini-day {{ entry.status }}" aria-label="{{ entry.date|date:'j F' }}{% if entry.closed %}, chiuso{% else %}, {{ entry.percent|floatformat:"-1" }}% occupato{% endif %}">{{ entry.date.day }}</a>{% else %}<span></span>{% endif %}
 {% endfor %}{% endfor %}</div></section>
 {% endfor %}
 </div>
@@ -32,39 +34,42 @@
 <div class="month-grid">
 {% for name in weekdays %}<span class="weekday">{{ name }}</span>{% endfor %}
 {% for week in grid %}{% for entry in week %}
-{% if entry %}<a href="{{ entry.href }}" class="month-day"><strong>{{ entry.date.day }}</strong><span class="chip {{ entry.status }}">{% if entry.closed %}Chiuso{% else %}{{ entry.count }}/110{% endif %}</span></a>{% else %}<span class="month-day empty"></span>{% endif %}
+{% if entry %}<a href="{{ entry.href }}" class="month-day"><strong>{{ entry.date.day }}</strong><span class="chip {{ entry.status }}">{% if entry.closed %}Chiuso{% else %}{{ entry.percent|floatformat:"-1" }}%{% endif %}</span></a>{% else %}<span class="month-day empty"></span>{% endif %}
 {% endfor %}{% endfor %}
 </div>
 {% elif mode == 'week' %}
-<div class="table-responsive week-wrap"><table class="table week-table align-middle mb-0"><thead><tr><th scope="col">Ora</th>
-{% for entry in days %}<th scope="col"><a href="{{ entry.href }}">{{ entry.date|date:"D j" }}</a><br><span class="chip {{ entry.status }}">{% if entry.closed %}Chiuso{% else %}{{ entry.count }}/110{% endif %}</span></th>{% endfor %}
-</tr></thead><tbody>
-{% for time, entries in rows %}<tr><th scope="row">{{ time|time:"H:i" }}</th>
-{% for items, total, unavailable in entries %}<td>{% if unavailable %}<span class="text-secondary">—</span>{% elif total %}<span class="chip {% if total >= 20 %}high{% else %}event{% endif %}">{{ total }}/20 posti</span>{% endif %}</td>{% endfor %}
-</tr>{% endfor %}</tbody></table></div>
+<nav class="week-mobile-tabs" aria-label="Giorni della settimana">
+{% for entry in days %}<a href="{{ entry.week_href }}"{% if entry.date == day %} aria-current="date"{% endif %}><span>{{ entry.date|date:"D" }}</span><strong>{{ entry.date.day }}</strong><i class="week-dot {{ entry.status }}" aria-hidden="true"></i></a>{% endfor %}
+</nav>
+<div class="week-calendar">
+<div class="week-head"><span>Fascia</span>
+{% for entry in days %}<a class="week-day-title{% if entry.date == day %} week-selected{% endif %}" href="{{ entry.href }}"><span class="week-day-date"><strong>{{ entry.date|date:"d" }}</strong><small>{{ entry.date|date:"l"|capfirst }}</small></span><span class="chip {{ entry.status }}">{% if entry.closed %}Chiuso{% else %}{{ entry.percent|floatformat:"-1" }}%{% endif %}</span></a>{% endfor %}
+</div>
+{% for time, entries in rows %}<div class="week-row"><time>{{ time|time:"H:i" }}</time>
+{% for cell in entries %}<div class="week-cell{% if cell.date == day %} week-selected{% endif %}">
+{% if cell.closed %}<span class="week-empty">Chiuso</span>
+{% elif cell.items %}<a class="week-tile {{ cell.status }}" href="{{ cell.href }}"><strong>{{ cell.items|length }} pren.</strong><span>{{ cell.percent|floatformat:"-1" }}% occupato</span></a>
+{% else %}<a class="week-empty" href="{{ cell.href }}" aria-label="{{ cell.date|date:'j F' }} alle {{ time|time:'H:i' }}, nessuna prenotazione">—</a>{% endif %}
+</div>{% endfor %}</div>{% endfor %}
+</div>
 {% else %}
 <div class="day-head d-flex align-items-center justify-content-between flex-wrap gap-2">
 <span class="chip {{ current.status }}">{% if current.closed %}Chiuso · {% endif %}{{ current.count }} / 110 coperti</span>
-<div class="d-flex flex-wrap gap-2"><a class="btn btn-light" href="{% url 'pdf' day|date:'Y-m-d' %}">Scarica PDF</a>
-{% if request.user.is_staff %}
-<form action="{% url 'closure' %}" method="post">{% csrf_token %}<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
-{% if current.closed %}<button class="btn btn-light" name="closed" value="0">Riapri giornata</button>
-{% elif not current.count %}<button class="btn btn-light" name="closed" value="1">Chiudi giornata</button>{% endif %}</form>
-{% if current.count and not current.closed %}<details class="action-detail"><summary class="btn btn-light">Chiudi giornata</summary><form method="post" action="{% url 'closure' %}" class="confirm-box">{% csrf_token %}<p>Le prenotazioni esistenti rimangono in agenda.</p><input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}"><input type="hidden" name="confirm" value="1"><button class="btn btn-danger" name="closed" value="1">Conferma chiusura</button></form></details>{% endif %}
-{% endif %}
-</div></div>
+<a class="btn btn-light" href="{% url 'pdf' day|date:'Y-m-d' %}">Scarica PDF</a>
+</div>
 <div class="day-grid">
-<div class="slot-row slot-head"><span>Fascia oraria</span><span>Prenotazioni</span></div>
-{% for time, entries in rows %}{% for items, total, unavailable in entries %}
-<div class="slot-row"><strong>{{ time|time:"H:i" }}</strong><div class="booking-list">
-{% for item in items %}<a class="booking-chip" href="{% url 'detail' item.pk %}"><strong>{{ item.name }}</strong><span>{{ item.guests }} pers.</span></a>
-{% empty %}<span class="text-secondary">{% if unavailable %}Locale chiuso{% else %}Nessuna prenotazione{% endif %}</span>{% endfor %}
-</div></div>
+{% for time, entries in rows %}{% for cell in entries %}
+<section class="day-slot" id="fascia-{{ time|time:'Hi' }}">
+<header><h3>{{ time|time:"H:i" }}</h3>{% if cell.items %}<span class="chip {{ cell.status }}">{{ cell.items|length }} pren. · {{ cell.total }} pers.</span>{% endif %}</header>
+{% if cell.items %}<div class="booking-cards">
+{% for item in cell.items %}<a class="booking-card" href="{% url 'detail' item.pk %}"><strong>{{ item.name }}</strong><span>{{ item.guests }} {% if item.guests == 1 %}persona{% else %}persone{% endif %}</span></a>{% endfor %}
+</div>{% else %}<p class="slot-empty">{% if cell.closed %}Locale chiuso{% else %}Nessuna prenotazione{% endif %}</p>{% endif %}
+</section>
 {% endfor %}{% endfor %}
 </div>
 {% endif %}
 {% if mode == 'year' or mode == 'month' %}
-<div class="legend"><span class="chip low">0–54 coperti</span><span class="chip mid">55–82 coperti</span><span class="chip high">83+ coperti</span><span class="chip closed">Chiuso</span></div>
+<div class="legend"><span class="chip low">Meno del 50%</span><span class="chip mid">50–75%</span><span class="chip high">Oltre 75%</span><span class="chip closed">Chiuso</span></div>
 {% endif %}
 </section>
 {% endblock %}

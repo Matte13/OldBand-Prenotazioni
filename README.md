@@ -1,6 +1,6 @@
 # Old Band — Agenda prenotazioni
 
-**Versione 1.0.2.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+**Versione 1.0.3.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
 
 ## Prova locale
 
@@ -32,7 +32,7 @@ Il database vive in un volume PostgreSQL e resta accessibile solo nella rete Doc
 - Una tavolata è un gruppo da almeno 10. Normalmente massimo 12 per gruppo e una tavolata per fascia. Se ciascuna delle due fasce precedenti ha una tavolata, il massimo per gruppo scende a 8.
 - Le date chiuse bloccano le nuove prenotazioni. Una chiusura con prenotazioni richiede conferma e conserva le prenotazioni già registrate.
 - Le eccezioni ai limiti sono esplicite nel form staff. Duplicati per nome normalizzato, telefono, data e fascia restano bloccati. Gli spostamenti mantengono la prenotazione originale se la nuova fascia non è disponibile.
-- Il calendario mensile usa verde fino a 54, giallo da 55 a 82, rosso da 83 e grigio per i giorni chiusi. Dalla vista Giorno si vedono nomi e posti in ogni fascia e si scarica il PDF di tutta la serata.
+- Il calendario mensile usa verde sotto il 50%, giallo dal 50% al 75%, rosso oltre il 75% e grigio per i giorni chiusi. Dalla vista Giorno si vedono nomi e posti in ogni fascia e si scarica il PDF di tutta la serata.
 
 ## Grandstream UCM6302A
 
@@ -58,3 +58,27 @@ Dal menu **Continuità**, un utente staff può attivare **Solo prenotazioni manu
 Per ripristinare il fisso, sposta il cavo del telefono da **FXS1** del Grandstream a **Phone1** del modem TIM dopo avere scollegato da Phone1 il cavo diretto a FXO1. Il modem e la linea TIM devono essere operativi. Se anche l'agenda Aruba è irraggiungibile, usa il PDF recente e annota a parte le nuove richieste da verificare al ripristino.
 
 Il [foglio A4 per il personale](agenda/static/foglio-emergenza-a4.pdf) è scaricabile anche dalla schermata Continuità. Stampane una copia e compila indirizzo, referente e posizione del PDF della serata.
+
+## Calendario occupato per le prove locali
+
+`OLD_BAND_SAMPLE=1` apre un database SQLite separato (`sample-december.sqlite3`). Per
+provarlo in PowerShell, dalla cartella del progetto e con la venv già installata:
+
+```powershell
+$env:OLD_BAND_SAMPLE = "1"
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py init_admin
+.\.venv\Scripts\python.exe manage.py seed_december
+.\.venv\Scripts\python.exe manage.py runserver
+```
+
+Apri <http://127.0.0.1:8000/?view=month&date=2026-12-01>. Le settimane di dicembre
+**7–13**, **14–20** e **21–27** mostrano rispettivamente serate sotto il 50%, dal
+50% al 75% e oltre il 75%. Il 31 è segnato come chiuso. I nomi e i recapiti sono
+fittizi. Il comando non riscrive giornate già presenti nell'archivio di prova,
+e l'invio WhatsApp è disattivato. Per riaprire l'archivio locale abituale,
+ferma il server e rimuovi la variabile con `Remove-Item Env:OLD_BAND_SAMPLE`.
+
+In tutte le viste, **+ Aggiungi prenotazione** apre il modulo con la data corrente
+del calendario. Le chiusure si modificano dalla schermata **Chiusure**. Il PDF
+della serata mostra il logo, i nomi e il numero di persone per fascia.
