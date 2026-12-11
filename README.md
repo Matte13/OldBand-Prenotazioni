@@ -1,6 +1,6 @@
 # Old Band — Agenda prenotazioni
 
-**Versione 1.0.0.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+**Versione 1.0.1.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
 
 ## Prova locale
 
@@ -24,7 +24,7 @@ Su Windows usa `.venv\Scripts\python.exe` al posto di `.venv/bin/python`. Apri <
 4. Esegui `docker compose up -d --build`; controlla `docker compose ps` e `docker compose logs -f app proxy`. Apri `https://<sottodominio>/health/` e poi la pagina di accesso.
 5. Accedi con le credenziali impostate. Il bootstrap crea l'account solo se manca. Per cambiare la password in seguito usa `docker compose exec app python manage.py changepassword admin`.
 
-Il database vive in un volume PostgreSQL e resta accessibile solo nella rete Docker. Per un backup usa `docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > oldband-backup.sql`. Conserva una copia cifrata fuori dal VPS e prova il ripristino su un database separato. Per aggiornare, fai il backup, acquisisci la versione desiderata e riesegui `docker compose up -d --build`. Il layout combina Bootstrap e stili originali basati sui mockup; la foto e il logo provengono dal sito ufficiale Old Band e vengono caricati dal suo dominio. Bootstrap è caricato da jsDelivr.
+Il database vive in un volume PostgreSQL e resta accessibile solo nella rete Docker. Per un backup usa `docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > oldband-backup.sql`. Conserva una copia cifrata fuori dal VPS e prova il ripristino su un database separato. Per aggiornare, fai il backup, acquisisci la versione desiderata e riesegui `docker compose up -d --build`. Il layout combina Bootstrap e stili originali basati sui mockup; foto e logo provengono dal sito ufficiale Old Band. La copia locale di Bootstrap include la licenza MIT. Le risorse grafiche vengono servite dall’app.
 
 ## Regole dell'agenda
 
@@ -44,7 +44,7 @@ Fai riprodurre al menu il testo di consenso già concordato. L'app accetta `call
 
 1. Verifica la modalità Coexistence per il numero attivo oppure usa il numero Meta di test. Non migrare il numero del locale prima del collaudo.
 2. Configura callback `https://<sottodominio>/api/webhooks/whatsapp/` e sottoscrivi `messages`. Imposta `WA_VERIFY` con un token casuale uguale alla configurazione Meta. Imposta secret dell'app, token, phone number ID e versione Graph in `.env`. Le richieste POST vengono controllate tramite firma HMAC e phone number ID.
-3. Fai approvare il modello iniziale e imposta `WA_TEMPLATE` e `WA_LANGUAGE`. Per un pulsante di risposta rapida imposta il testo **Prenota**; se Meta rende necessario un parametro, adatta il corpo del modello alla configurazione approvata. Il bot accetta il comando PRENOTA, oltre a SPOSTA, CANCELLA e MENU, e gestisce gli orari disponibili via chat.
+3. Fai approvare il modello iniziale e imposta `WA_TEMPLATE` e `WA_LANGUAGE`. Per il modello con risposta rapida, configura **Prenota** come primo pulsante. L’app invia il payload `PRENOTA` al pulsante in posizione 0. Se il modello è solo testuale, imposta `WA_QUICK_REPLY=0` e invita il cliente a scrivere PRENOTA. Il bot accetta il comando PRENOTA, oltre a SPOSTA, CANCELLA e MENU, e gestisce gli orari disponibili via chat.
 4. Dopo le prove su numero autorizzato, imposta `WA_ENABLED=1` e riavvia app e worker con `docker compose up -d`. La coda scarta invii oltre 15 minuti e non ritenta automaticamente una risposta ambigua di Meta. Controlla gli invii dall'admin e i log del worker. Una risposta accettata da Meta non è una ricevuta di consegna al cliente.
 
 ## Verifiche

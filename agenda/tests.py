@@ -2,14 +2,19 @@ import base64
 import hashlib
 import hmac
 import json
-from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from threading import Barrier
+from unittest import skipUnless
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.db import close_old_connections, connection
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .booking import SLOTS, BookingError, cancel_booking, save_booking
+from .booking import SLOTS, BookingError, automatic_reason, cancel_booking, save_booking
 from .models import Booking, Day, Outbox
 
 PHONE = "+393331234567"
@@ -56,6 +61,28 @@ class AgendaTests(TestCase):
         original.refresh_from_db()
         self.assertEqual(original.slot, SLOTS[0])
 
+    def test_cutoff(self):
+        moment = timezone.make_aware(datetime.combine(self.day, SLOTS[0]))
+        day = Day(date=self.day)
+        self.assertEqual(automatic_reason(day, SLOTS[0], 4, [], now=moment-timedelta(minutes=15)), "")
+        self.assertIn("non è più", automatic_reason(day, SLOTS[0], 4, [], now=moment-timedelta(minutes=14)))
+
+    def test_closure_permissions_and_confirmation(self):
+        self.booking()
+        staff = get_user_model().objects.create_user("staff", is_staff=True)
+        other = get_user_model().objects.create_user("other")
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("closures")).status_code, 404)
+        self.assertEqual(self.client.post(reverse("closure"), {"date":self.day.isoformat(),"closed":"1"}).status_code, 404)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(reverse("closures")).status_code, 200)
+        fields = {"date":self.day.isoformat(),"closed":"1"}
+        self.client.post(reverse("closure"), fields)
+        self.assertFalse(Day.objects.get(date=self.day).closed)
+        self.client.post(reverse("closure"), {**fields,"confirm":"1"})
+        self.assertTrue(Day.objects.get(date=self.day).closed)
+        self.assertEqual(Booking.objects.filter(cancelled=False).count(), 1)
+
     def test_ui_and_pdf(self):
         self.assertEqual(self.client.get("/").status_code, 302)
         get_user_model().objects.create_superuser("admin", password="admin")
@@ -63,7 +90,7 @@ class AgendaTests(TestCase):
         self.booking()
         for mode in ("year", "month", "week", "day"):
             response = self.client.get("/", {"view":mode, "date":self.day.isoformat()})
-            self.assertContains(response, "v1.0.0")
+            self.assertContains(response, "v" + settings.VERSION)
         self.assertContains(response, "Marta Rossi")
         response = self.client.get(reverse("pdf", args=[self.day.isoformat()]))
         self.assertTrue(b"".join(response.streaming_content).startswith(b"%PDF-"))
@@ -86,7 +113,9 @@ class WebhookTests(TestCase):
             self.assertEqual(self.client.post(url, data, content_type="application/json",
                 headers={"Authorization":auth}).status_code, 200)
         self.assertEqual(Outbox.objects.count(), 1)
-        self.assertEqual(Outbox.objects.get().payload["type"], "template")
+        payload = Outbox.objects.get().payload
+        self.assertEqual(payload["type"], "template")
+        self.assertEqual(payload["template"]["components"][0]["parameters"][0]["payload"], "PRENOTA")
 
     def send(self, index, value):
         url = reverse("whatsapp")
@@ -112,3 +141,27 @@ class WebhookTests(TestCase):
         b = Booking.objects.get()
         self.assertEqual(b.slot.hour, 20)
         self.assertTrue(b.cancelled)
+
+
+@skipUnless(connection.vendor == "postgresql", "Richiede i lock di PostgreSQL.")
+class ConcurrentBookingTests(TransactionTestCase):
+    def test_only_one_request_can_take_the_last_places(self):
+        day = timezone.localdate() + timedelta(days=2)
+        save_booking(date=day, slot=SLOTS[0], name="Già presente", phone=PHONE, guests=16, override=True)
+        barrier = Barrier(2, timeout=5)
+
+        def reserve(name):
+            close_old_connections()
+            try:
+                barrier.wait()
+                save_booking(date=day, slot=SLOTS[0], name=name, phone=PHONE, guests=4)
+                return "accepted"
+            except BookingError:
+                return "full"
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            result = list(pool.map(reserve, ("Cliente A", "Cliente B")))
+        self.assertCountEqual(result, ["accepted", "full"])
+        self.assertEqual(sum(b.guests for b in Booking.objects.all()), 20)

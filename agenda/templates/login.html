@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Accesso{% endblock %}
 {% block body %}
 <main class="login-bg">
   <form class="login-card" method="post" aria-label="Accesso all’agenda">
     {% csrf_token %}
-    <img class="login-logo" src="https://www.oldband.it/imgs/oldbandristorantemagenta.png" alt="Old Band">
+    <img class="login-logo" src="{% static 'brand/logo.png' %}" alt="Old Band">
     {% if form.errors %}<div class="alert alert-danger" role="alert">Nome utente o password non validi.</div>{% endif %}
     <div class="mb-3"><label class="form-label fw-semibold" for="login-user">Nome utente</label><input id="login-user" class="form-control" name="username" autocomplete="username" required autofocus></div>
     <div class="mb-3"><label class="form-label fw-semibold" for="login-password">Password</label><input id="login-password" class="form-control" name="password" type="password" autocomplete="current-password" required></div>

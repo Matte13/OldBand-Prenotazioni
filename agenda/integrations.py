@@ -22,6 +22,9 @@ def enqueue(phone, text=None, template=False):
     if template:
         payload = {"type": "template", "template": {"name": settings.WA_TEMPLATE,
             "language": {"code": settings.WA_LANGUAGE}}}
+        if settings.WA_QUICK_REPLY:
+            payload["template"]["components"] = [{"type": "button", "sub_type": "quick_reply",
+                "index": "0", "parameters": [{"type": "payload", "payload": "PRENOTA"}]}]
     else:
         payload = {"type": "text", "text": {"body": text}}
     Outbox.objects.create(phone=phone, payload=payload)

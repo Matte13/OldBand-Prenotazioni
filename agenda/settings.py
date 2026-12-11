@@ -65,5 +65,6 @@ WA_PHONE_ID = os.getenv("WA_PHONE_ID", "")
 WA_GRAPH_VERSION = os.getenv("WA_GRAPH_VERSION", "v25.0")
 WA_TEMPLATE = os.getenv("WA_TEMPLATE", "invito_prenotazione")
 WA_LANGUAGE = os.getenv("WA_LANGUAGE", "it")
+WA_QUICK_REPLY = os.getenv("WA_QUICK_REPLY", "1") == "1"
 if WA_ENABLED and not all((WA_TOKEN, WA_SECRET, WA_VERIFY, WA_PHONE_ID, PBX_PASSWORD, PBX_IVR)):
     raise ImproperlyConfigured("Completare la configurazione dei webhook prima di abilitare WhatsApp")

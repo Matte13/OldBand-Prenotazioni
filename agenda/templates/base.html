@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Agenda{% endblock %} · Old Band</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+<link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
 <link rel="stylesheet" href="{% static 'agenda.css' %}">
 </head>
 <body>
 {% block body %}
 <header class="topbar"><div class="shell d-flex align-items-center justify-content-between gap-3">
-<a class="brand d-flex align-items-center gap-3" href="{% url 'calendar' %}"><img src="https://www.oldband.it/imgs/oldbandristorantemagenta.png" alt=""><span><strong>Old Band</strong><small>Steak House - Pizzeria - Food &amp; Drink</small></span></a>
+<a class="brand d-flex align-items-center gap-3" href="{% url 'calendar' %}"><img src="{% static 'brand/logo.png' %}" alt=""><span><strong>Old Band</strong><small>Steak House - Pizzeria - Food &amp; Drink</small></span></a>
 <form method="post" action="{% url 'logout' %}" class="d-flex align-items-center gap-3">{% csrf_token %}<span class="d-none d-md-inline fw-semibold">{{ request.user.username }}</span>{% if request.user.is_staff %}<a class="btn btn-light btn-sm" href="{% url 'closures' %}">Chiusure</a>{% endif %}<button class="btn btn-outline-secondary btn-sm">Esci</button></form>
 </div></header>
 <main class="shell py-4">
