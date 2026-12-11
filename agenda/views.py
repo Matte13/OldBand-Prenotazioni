@@ -58,9 +58,9 @@ def occupancy(guests, capacity, closed=False):
 @login_required
 def agenda(request):
     day = nav_date(request.GET.get("date"))
-    mode = request.GET.get("view", "month")
+    mode = request.GET.get("view", "day")
     if mode not in ("year", "month", "week", "day"):
-        mode = "month"
+        mode = "day"
     first = day.replace(day=1)
     if mode == "year":
         start, end = date(day.year, 1, 1), date(day.year, 12, 31)

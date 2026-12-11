@@ -3,9 +3,10 @@ import hashlib
 import hmac
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as datetime_timezone
 from threading import Barrier
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -82,6 +83,20 @@ class AgendaTests(TestCase):
         self.client.post(reverse("closure"), {**fields,"confirm":"1"})
         self.assertTrue(Day.objects.get(date=self.day).closed)
         self.assertEqual(Booking.objects.filter(cancelled=False).count(), 1)
+
+    def test_login_opens_today_in_rome(self):
+        get_user_model().objects.create_user("test-login", password="test-pass")
+        moment = datetime(2026, 12, 11, 23, 30, tzinfo=datetime_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=moment):
+            response = self.client.post(reverse("login"),
+                {"username": "test-login", "password": "test-pass"}, follow=True)
+        self.assertEqual(response.context["mode"], "day")
+        self.assertEqual(response.context["day"].isoformat(), "2026-12-12")
+        links = {label: url for label, url, selected in response.context["navigation"]}
+        for label, mode in (("Settimana", "week"), ("Mese", "month"), ("Anno", "year")):
+            selected = self.client.get(links[label])
+            self.assertEqual(selected.context["mode"], mode)
+            self.assertEqual(selected.context["day"].isoformat(), "2026-12-12")
 
     def test_calendar_controls_percentages_and_day_cards(self):
         admin = get_user_model().objects.create_superuser("calendar-admin", password="test-pass")

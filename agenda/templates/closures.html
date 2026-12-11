@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Chiusure del locale{% endblock %}
 {% block content %}
-<div class="calendar-heading"><h1>Chiusure del locale</h1><a class="btn btn-light" href="{% url 'calendar' %}?date={{ day|date:'Y-m-d' }}">Calendario</a></div>
+<div class="calendar-heading"><h1>Chiusure del locale</h1><a class="btn btn-light" href="{% url 'calendar' %}?view=month&amp;date={{ day|date:'Y-m-d' }}">Calendario</a></div>
 <section class="panel">
 <header class="panel-head"><h2>{{ day|date:"F Y"|capfirst }}</h2><nav class="d-flex gap-2" aria-label="Mese precedente o successivo"><a class="btn btn-light" href="?date={{ previous|date:'Y-m-d' }}" aria-label="Mese precedente">‹</a><a class="btn btn-light" href="?date={{ following|date:'Y-m-d' }}" aria-label="Mese successivo">›</a></nav></header>
 <div class="list-group list-group-flush">

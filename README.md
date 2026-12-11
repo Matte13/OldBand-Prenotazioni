@@ -1,6 +1,6 @@
 # Old Band — Agenda prenotazioni
 
-**Versione 1.0.3.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+**Versione 1.0.4.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
 
 ## Prova locale
 
@@ -79,6 +79,7 @@ fittizi. Il comando non riscrive giornate già presenti nell'archivio di prova,
 e l'invio WhatsApp è disattivato. Per riaprire l'archivio locale abituale,
 ferma il server e rimuovi la variabile con `Remove-Item Env:OLD_BAND_SAMPLE`.
 
+Dopo il login si apre la vista **Giorno** sulla data corrente in ora italiana.
 In tutte le viste, **+ Aggiungi prenotazione** apre il modulo con la data corrente
 del calendario. Le chiusure si modificano dalla schermata **Chiusure**. Il PDF
 della serata mostra il logo, i nomi e il numero di persone per fascia.
