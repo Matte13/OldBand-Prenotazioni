@@ -1,0 +1,54 @@
+:root{--surface:#f4f6f9;--ink:#1b2433;--line:#e6eaf1;--accent:#2563eb;--muted:#64748b}
+body{background:var(--surface);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:#2455bf;text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:clamp(1.7rem,3vw,2.25rem);font-weight:750;margin:0}h2{font-size:1.35rem;font-weight:700;margin:0}
+.btn-primary{--bs-btn-bg:#2563eb;--bs-btn-border-color:#2563eb}
+.btn-light{--bs-btn-bg:white;--bs-btn-border-color:var(--line)}
+.shell{width:min(1340px,calc(100% - 3rem));margin-inline:auto}
+.topbar{background:#fff;border-bottom:1px solid var(--line);padding:.65rem 0}
+.brand{color:var(--ink)}.brand img{width:62px;height:53px;object-fit:contain}
+.brand strong{display:block;font-size:1.45rem;line-height:1.2}.brand small{display:block;color:var(--muted)}
+.calendar-heading,.panel-head{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.calendar-heading{margin-bottom:1.25rem}.view-switch{display:flex;gap:.25rem}
+.panel{background:white;border:1px solid var(--line);border-radius:1rem;overflow:hidden}
+.panel-head{padding:1.25rem 1.5rem;border-bottom:1px solid var(--line)}
+.year-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;padding:1.25rem}
+.mini-month{border:1px solid var(--line);border-radius:.75rem;padding:.7rem;min-width:0}
+.mini-month h3{font-size:1.05rem;margin-bottom:.6rem;font-weight:700}
+.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.weekday{color:var(--muted);font-weight:700;text-transform:uppercase;font-size:.74rem;padding:.65rem 1rem}
+.month-day{min-height:94px;border:1px solid #f0f3f8;padding:.7rem;display:flex;align-items:start;gap:.35rem;flex-direction:column;color:var(--ink)}
+.month-day:hover,.mini-day:hover{outline:2px solid #8aafff;outline-offset:-2px;text-decoration:none}
+.empty{background:#fafbfd}.compact{gap:.15rem}.compact .weekday{padding:.1rem;text-align:center;font-size:.6rem}
+.mini-day{border-radius:.25rem;text-align:center;padding:.15rem;font-size:.75rem;font-weight:650}
+.chip{display:inline-block;white-space:nowrap;border-radius:.4rem;padding:.25rem .55rem;font-size:.82rem;font-weight:650}
+.low{background:#e5f7ee;color:#176541}.mid{background:#fff3d4;color:#80530b}.high{background:#fde9ed;color:#9d2b45}
+.closed{background:#edf0f5;color:#4f5b6d}.event{background:#e7edff;color:#2b4acb}
+.legend,.day-head{padding:1rem 1.5rem}.legend{display:flex;gap:.5rem;flex-wrap:wrap}
+.week-wrap{padding:0 1.5rem 1rem}.week-table{min-width:690px}.week-table th,.week-table td{border-color:var(--line);height:42px}
+.day-grid{padding:0 1.5rem 1.5rem}.slot-row{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;min-height:48px;border-bottom:1px solid #eef2f6}
+.slot-row:nth-child(even){background:#fafbfd}.slot-row>strong,.slot-head>span:first-child{padding-left:.8rem}
+.slot-head{min-height:34px;text-transform:uppercase;color:var(--muted);font-size:.77rem;font-weight:700}
+.booking-list{display:flex;gap:.4rem;flex-wrap:wrap;padding:.35rem .5rem;border-left:1px solid #eef2f6;align-items:center}
+.booking-chip{display:inline-flex;gap:1rem;justify-content:space-between;align-items:center;max-width:100%;min-width:190px;background:#e7edff;border-radius:.45rem;padding:.35rem .65rem;color:var(--ink);font-size:.9rem}
+.booking-chip strong,.details dd{overflow-wrap:anywhere}.booking-chip span{white-space:nowrap;color:#2b4acb;font-weight:700}
+.editor{max-width:820px;padding:1.5rem;overflow:visible}.editor label{font-weight:650;margin-bottom:.35rem}
+.details{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.6rem 1.4rem;margin:1.2rem 0}
+.details dd{margin:0}.confirm-box{margin-top:.65rem;padding:1rem;background:#fff2ef;border-radius:.65rem}
+.errorlist{color:#a22636;margin:.4rem 0;padding-left:1.35rem}
+.site-footer{border-top:1px solid var(--line);display:flex;justify-content:space-between;padding:1rem 0 1.5rem;color:var(--muted);font-size:.8rem}
+.login-bg{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:1rem;background:linear-gradient(#17141147,#17141147),url("https://www.oldband.it/imgs/a837ff41-2571-4409-afc2-25b0817a4a10.jpg") center/cover,#453a32}
+.login-card{background:white;border-radius:1.4rem;width:min(100%,470px);padding:2.1rem clamp(1.3rem,5vw,3.15rem) 1.55rem}
+.login-logo{display:block;height:130px;width:175px;object-fit:contain;margin:0 auto 1.8rem}
+.login-card .form-control,.login-card .btn{min-height:48px}
+@media(max-width:940px){.year-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){
+.shell{width:calc(100% - 1.35rem)}.brand small{font-size:.65rem}.brand img{width:44px;height:40px}
+.brand strong{font-size:1.15rem}.calendar-heading,.panel-head{align-items:flex-start;flex-direction:column;gap:.65rem}
+.panel-head,.legend,.day-head{padding:.8rem}.year-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.55rem}
+.weekday{font-size:.56rem;padding:.45rem .25rem}.compact .weekday{font-size:.5rem}.mini-month{padding:.35rem}
+.month-day{padding:.35rem .24rem;min-height:62px}.month-day .chip{font-size:.55rem;padding:.18rem .22rem}
+.day-grid{padding:0 .6rem .65rem}.slot-row{grid-template-columns:70px minmax(0,1fr)}
+.slot-head{font-size:.63rem}.slot-row>strong,.slot-head>span:first-child{padding-left:.22rem}
+.booking-chip{min-width:0;width:100%;font-size:.82rem}.week-wrap{padding:0 .65rem .65rem}
+}

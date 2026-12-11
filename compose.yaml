@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  app:
+    build: .
+    env_file: .env
+    environment:
+      APP_MODE: production
+      POSTGRES_HOST: db
+    command: >-
+      sh -ec 'python manage.py migrate --noinput &&
+      python manage.py init_admin &&
+      python manage.py collectstatic --noinput &&
+      exec gunicorn agenda.wsgi:application --bind 0.0.0.0:8000 --workers 2'
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; r=urllib.request.Request('http://127.0.0.1:8000/health/',headers={'Host':os.environ['APP_DOMAIN'], 'X-Forwarded-Proto':'https'}); urllib.request.urlopen(r,timeout=3).close()"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+  worker:
+    build: .
+    env_file: .env
+    environment:
+      APP_MODE: production
+      POSTGRES_HOST: db
+    command: python manage.py send_whatsapp
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Definire APP_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  pgdata:
+  caddydata:

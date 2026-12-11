@@ -1,0 +1,217 @@
+import calendar
+import io
+from datetime import date, timedelta
+from xml.sax.saxutils import escape
+
+from django import forms
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.http import FileResponse, Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
+
+from .booking import NIGHT_LIMIT, SLOTS, BookingError, cancel_booking, save_booking
+from .models import Booking, Day
+
+MONTHS = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
+WEEKDAYS = ("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom")
+
+
+def version_context(request):
+    return {"app_version": settings.VERSION}
+
+
+def nav_date(value):
+    try:
+        parsed = date.fromisoformat(value)
+        return parsed if 1900 <= parsed.year <= 9998 else timezone.localdate()
+    except (ValueError, TypeError):
+        return timezone.localdate()
+
+
+def month_offset(day, delta):
+    y, m = divmod(day.year * 12 + day.month - 1 + delta, 12)
+    return date(y, m + 1, 1)
+
+
+def calendar_url(day, mode="day"):
+    return reverse("calendar") + f"?view={mode}&date={day.isoformat()}"
+
+
+@login_required
+def agenda(request):
+    day = nav_date(request.GET.get("date"))
+    mode = request.GET.get("view", "month")
+    if mode not in ("year", "month", "week", "day"):
+        mode = "month"
+    first = day.replace(day=1)
+    if mode == "year":
+        start, end = date(day.year, 1, 1), date(day.year, 12, 31)
+        prev, following = day.replace(year=day.year-1, month=1, day=1), day.replace(year=day.year+1, month=1, day=1)
+        title = str(day.year)
+    elif mode == "month":
+        start, end = first, month_offset(day, 1) - timedelta(days=1)
+        prev, following = month_offset(day, -1), month_offset(day, 1)
+        title = f"{MONTHS[day.month-1].capitalize()} {day.year}"
+    elif mode == "week":
+        start = day - timedelta(days=day.weekday())
+        end = start + timedelta(days=6)
+        prev, following = start - timedelta(days=7), start + timedelta(days=7)
+        title = f"{start:%d/%m} – {end:%d/%m/%Y}"
+    else:
+        start = end = day
+        prev, following = day - timedelta(days=1), day + timedelta(days=1)
+        title = f"{day.day} {MONTHS[day.month-1]} {day.year}"
+    closed = set(Day.objects.filter(date__range=(start, end), closed=True).values_list("date", flat=True))
+    groups = {}
+    for b in Booking.objects.filter(day_id__gte=start, day_id__lte=end, cancelled=False):
+        groups.setdefault(b.day_id, {}).setdefault(b.slot, []).append(b)
+
+    def info(d):
+        bookings = groups.get(d, {})
+        total = sum(b.guests for g in bookings.values() for b in g)
+        status = "closed" if d in closed else "high" if total >= 83 else "mid" if total >= 55 else "low"
+        return {"date": d, "count": total, "status": status, "closed": d in closed,
+                "href": calendar_url(d), "bookings": bookings}
+
+    def month_grid(month):
+        return [[info(d) if d.month == month else None for d in row]
+                for row in calendar.Calendar().monthdatescalendar(day.year, month)]
+
+    data = {"mode": mode, "day": day, "title": title, "weekdays": WEEKDAYS, "current": info(day),
+        "navigation": [(label, calendar_url(day, view), view == mode) for view, label in
+                       [("year", "Anno"), ("month", "Mese"), ("week", "Settimana"), ("day", "Giorno")]],
+        "previous": calendar_url(prev, mode), "following": calendar_url(following, mode),
+        "today": calendar_url(timezone.localdate(), mode)}
+    if mode == "year":
+        data["months"] = [(MONTHS[m-1], calendar_url(date(day.year,m,1),"month"), month_grid(m)) for m in range(1,13)]
+    elif mode == "month":
+        data["grid"] = month_grid(day.month)
+    else:
+        days = [info(start + timedelta(days=i)) for i in range((end-start).days+1)]
+        data["days"] = days
+        data["rows"] = [(slot, [(x["bookings"].get(slot, []), sum(b.guests for b in x["bookings"].get(slot, [])), x["closed"]) for x in days]) for slot in SLOTS]
+    return render(request, "agenda.html", data)
+
+
+class BookingForm(forms.Form):
+    name = forms.CharField(label="Nome", max_length=100)
+    phone = forms.CharField(label="Telefono", max_length=35)
+    guests = forms.IntegerField(label="Persone", min_value=1, max_value=32767)
+    date = forms.DateField(label="Giorno", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    slot = forms.TypedChoiceField(label="Fascia oraria", choices=[(x.strftime("%H:%M"), x.strftime("%H:%M")) for x in SLOTS],
+        coerce=lambda x: SLOTS[[s.strftime("%H:%M") for s in SLOTS].index(x)])
+    notes = forms.CharField(label="Note", max_length=1000, required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    override = forms.BooleanField(label="Conferma eccezione manuale per limiti e preavviso", required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = ("form-check-input" if isinstance(field.widget, forms.CheckboxInput)
+                else "form-select" if isinstance(field.widget, forms.Select) else "form-control")
+
+
+@login_required
+def edit_booking(request, pk=None):
+    item = get_object_or_404(Booking, pk=pk, cancelled=False) if pk else None
+    initial = {"date": nav_date(request.GET.get("date")), "guests": 2, "slot": "19:00"}
+    if item:
+        initial = {"date": item.day_id, "name": item.name, "phone": item.phone, "guests": item.guests,
+                   "slot": item.slot.strftime("%H:%M"), "notes": item.notes}
+    form = BookingForm(request.POST if request.method == "POST" else None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        try:
+            saved = save_booking(**form.cleaned_data, booking_id=pk)
+        except BookingError as err:
+            form.add_error(None, str(err))
+        else:
+            messages.success(request, "Prenotazione salvata.")
+            return redirect("detail", pk=saved.pk)
+    return render(request, "form.html", {"form": form, "item": item, "return_date": initial["date"]})
+
+
+@login_required
+def detail(request, pk):
+    item = get_object_or_404(Booking, pk=pk, cancelled=False)
+    return render(request, "detail.html", {"item": item})
+
+
+@login_required
+@require_POST
+def cancel(request, pk):
+    b = get_object_or_404(Booking, pk=pk, cancelled=False)
+    cancel_booking(pk)
+    messages.success(request, "Prenotazione cancellata.")
+    return redirect(calendar_url(b.day_id))
+
+
+@login_required
+def closures(request):
+    if not request.user.is_staff:
+        raise Http404
+    day = nav_date(request.GET.get("date")).replace(day=1)
+    end = month_offset(day, 1)
+    statuses = dict(Day.objects.filter(date__gte=day, date__lt=end).values_list("date", "closed"))
+    counts = set(Booking.objects.filter(day_id__gte=day, day_id__lt=end, cancelled=False).values_list("day_id", flat=True))
+    days = [(day + timedelta(days=i), statuses.get(day + timedelta(days=i), False),
+             day + timedelta(days=i) in counts) for i in range((end-day).days)]
+    return render(request, "closures.html", {"day": day, "days": days,
+        "previous": month_offset(day, -1), "following": end})
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def closure(request):
+    if not request.user.is_staff:
+        raise Http404
+    day = nav_date(request.POST.get("date"))
+    redirect_to = (reverse("closures") + f"?date={day.isoformat()}"
+                   if request.POST.get("from_month") == "1" else calendar_url(day))
+    row, _ = Day.objects.get_or_create(date=day)
+    row = Day.objects.select_for_update().get(pk=row.pk)
+    close = request.POST.get("closed") == "1"
+    if close and Booking.objects.filter(day=row, cancelled=False).exists() and request.POST.get("confirm") != "1":
+        messages.error(request, "Ci sono prenotazioni. Conferma la chiusura mantenendo quelle esistenti.")
+    else:
+        row.closed = close
+        row.save(update_fields=["closed"])
+        messages.success(request, "Chiusura aggiornata.")
+    return redirect(redirect_to)
+
+
+@login_required
+def pdf(request, day):
+    day = nav_date(day)
+    bookings = Booking.objects.filter(day_id=day, cancelled=False)
+    styles = getSampleStyleSheet()
+    styles["BodyText"].fontSize = 9
+    body = [Paragraph(f"Old Band | Prenotazioni {day:%d/%m/%Y}", styles["Title"])]
+    def cell(text):
+        return Paragraph(escape(str(text)).replace("\n", "<br/>"), styles["BodyText"])
+    rows = [["Ora", "Nome", "Telefono", "Persone", "Note"]]
+    rows.extend([b.slot.strftime("%H:%M"), cell(b.name), b.phone, str(b.guests), cell(b.notes)] for b in bookings)
+    table = Table(rows, colWidths=[43, 105, 92, 48, 234], repeatRows=1)
+    table.setStyle(TableStyle([("BACKGROUND", (0,0), (-1,0), colors.HexColor("#eaf1ff")),
+        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"), ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("LINEBELOW", (0,0), (-1,-1), .3, colors.lightgrey)]))
+    body.append(table)
+    output = io.BytesIO()
+    SimpleDocTemplate(output, pagesize=A4, leftMargin=35, rightMargin=35).build(body)
+    output.seek(0)
+    return FileResponse(output, as_attachment=True, filename=f"old-band-{day}.pdf")
+
+
+def health(request):
+    from django.db import connection
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+    return JsonResponse({"status": "ok", "version": settings.VERSION})

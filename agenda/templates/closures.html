@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Chiusure del locale{% endblock %}
+{% block content %}
+<div class="calendar-heading"><h1>Chiusure del locale</h1><a class="btn btn-light" href="{% url 'calendar' %}?date={{ day|date:'Y-m-d' }}">Calendario</a></div>
+<section class="panel">
+<header class="panel-head"><h2>{{ day|date:"F Y"|capfirst }}</h2><nav class="d-flex gap-2" aria-label="Mese precedente o successivo"><a class="btn btn-light" href="?date={{ previous|date:'Y-m-d' }}" aria-label="Mese precedente">‹</a><a class="btn btn-light" href="?date={{ following|date:'Y-m-d' }}" aria-label="Mese successivo">›</a></nav></header>
+<div class="list-group list-group-flush">
+{% for date, closed, has_bookings in days %}
+<div class="list-group-item d-flex flex-wrap gap-2 align-items-center justify-content-between">
+<div><strong>{{ date|date:"l j"|capfirst }}</strong> {% if closed %}<span class="chip closed">Chiuso</span>{% endif %} {% if has_bookings %}<a href="{% url 'calendar' %}?view=day&amp;date={{ date|date:'Y-m-d' }}">Vedi prenotazioni</a>{% endif %}</div>
+{% if has_bookings and not closed %}<details class="action-detail"><summary class="btn btn-light btn-sm">Chiudi</summary>{% endif %}
+<form method="post" action="{% url 'closure' %}">
+{% csrf_token %}<input type="hidden" name="date" value="{{ date|date:'Y-m-d' }}"><input type="hidden" name="from_month" value="1">
+{% if closed %}<button class="btn btn-light btn-sm" name="closed" value="0">Riapri</button>
+{% elif has_bookings %}<p class="small mt-2">Le prenotazioni esistenti restano in agenda.</p><input type="hidden" name="confirm" value="1"><button class="btn btn-danger btn-sm" name="closed" value="1">Conferma chiusura</button>
+{% else %}<button class="btn btn-light btn-sm" name="closed" value="1">Chiudi</button>{% endif %}
+</form>
+{% if has_bookings and not closed %}</details>{% endif %}
+</div>
+{% endfor %}
+</div>
+</section>
+{% endblock %}

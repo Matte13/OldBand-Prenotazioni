@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="calendar-heading">
+<h1>Calendario</h1>
+<nav class="view-switch" aria-label="Vista calendario">
+{% for label, href, selected in navigation %}<a class="btn {% if selected %}btn-primary{% else %}btn-light{% endif %}" href="{{ href }}"{% if selected %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+</div>
+<section class="panel">
+<header class="panel-head">
+<h2>{{ title }}</h2>
+<div class="d-flex align-items-center flex-wrap gap-2">
+<a class="btn btn-light" aria-label="Periodo precedente" href="{{ previous }}">‹</a>
+<a class="btn btn-light" aria-label="Periodo successivo" href="{{ following }}">›</a>
+<a class="btn btn-light" href="{{ today }}">Oggi</a>
+{% if mode == "day" and not current.closed %}<a class="btn btn-primary" href="{% url 'new' %}?date={{ day|date:'Y-m-d' }}">+ Prenota</a>{% endif %}
+</div>
+</header>
+{% if mode == 'year' %}
+<div class="year-grid">
+{% for name, href, weeks in months %}
+<section class="mini-month"><h3><a href="{{ href }}">{{ name|capfirst }}</a></h3>
+<div class="month-grid compact">
+{% for name in weekdays %}<span class="weekday">{{ name }}</span>{% endfor %}
+{% for week in weeks %}{% for entry in week %}
+{% if entry %}<a href="{{ entry.href }}" class="mini-day {{ entry.status }}" aria-label="{{ entry.date|date:'j F' }}{% if entry.closed %}, chiuso{% else %}, {{ entry.count }} coperti su 110{% endif %}">{{ entry.date.day }}</a>{% else %}<span></span>{% endif %}
+{% endfor %}{% endfor %}</div></section>
+{% endfor %}
+</div>
+{% elif mode == 'month' %}
+<div class="month-grid">
+{% for name in weekdays %}<span class="weekday">{{ name }}</span>{% endfor %}
+{% for week in grid %}{% for entry in week %}
+{% if entry %}<a href="{{ entry.href }}" class="month-day"><strong>{{ entry.date.day }}</strong><span class="chip {{ entry.status }}">{% if entry.closed %}Chiuso{% else %}{{ entry.count }}/110{% endif %}</span></a>{% else %}<span class="month-day empty"></span>{% endif %}
+{% endfor %}{% endfor %}
+</div>
+{% elif mode == 'week' %}
+<div class="table-responsive week-wrap"><table class="table week-table align-middle mb-0"><thead><tr><th scope="col">Ora</th>
+{% for entry in days %}<th scope="col"><a href="{{ entry.href }}">{{ entry.date|date:"D j" }}</a><br><span class="chip {{ entry.status }}">{% if entry.closed %}Chiuso{% else %}{{ entry.count }}/110{% endif %}</span></th>{% endfor %}
+</tr></thead><tbody>
+{% for time, entries in rows %}<tr><th scope="row">{{ time|time:"H:i" }}</th>
+{% for items, total, unavailable in entries %}<td>{% if unavailable %}<span class="text-secondary">—</span>{% elif total %}<span class="chip {% if total >= 20 %}high{% else %}event{% endif %}">{{ total }}/20 posti</span>{% endif %}</td>{% endfor %}
+</tr>{% endfor %}</tbody></table></div>
+{% else %}
+<div class="day-head d-flex align-items-center justify-content-between flex-wrap gap-2">
+<span class="chip {{ current.status }}">{% if current.closed %}Chiuso · {% endif %}{{ current.count }} / 110 coperti</span>
+<div class="d-flex flex-wrap gap-2"><a class="btn btn-light" href="{% url 'pdf' day|date:'Y-m-d' %}">Scarica PDF</a>
+{% if request.user.is_staff %}
+<form action="{% url 'closure' %}" method="post">{% csrf_token %}<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+{% if current.closed %}<button class="btn btn-light" name="closed" value="0">Riapri giornata</button>
+{% elif not current.count %}<button class="btn btn-light" name="closed" value="1">Chiudi giornata</button>{% endif %}</form>
+{% if current.count and not current.closed %}<details class="action-detail"><summary class="btn btn-light">Chiudi giornata</summary><form method="post" action="{% url 'closure' %}" class="confirm-box">{% csrf_token %}<p>Le prenotazioni esistenti rimangono in agenda.</p><input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}"><input type="hidden" name="confirm" value="1"><button class="btn btn-danger" name="closed" value="1">Conferma chiusura</button></form></details>{% endif %}
+{% endif %}
+</div></div>
+<div class="day-grid">
+<div class="slot-row slot-head"><span>Fascia oraria</span><span>Prenotazioni</span></div>
+{% for time, entries in rows %}{% for items, total, unavailable in entries %}
+<div class="slot-row"><strong>{{ time|time:"H:i" }}</strong><div class="booking-list">
+{% for item in items %}<a class="booking-chip" href="{% url 'detail' item.pk %}"><strong>{{ item.name }}</strong><span>{{ item.guests }} pers.</span></a>
+{% empty %}<span class="text-secondary">{% if unavailable %}Locale chiuso{% else %}Nessuna prenotazione{% endif %}</span>{% endfor %}
+</div></div>
+{% endfor %}{% endfor %}
+</div>
+{% endif %}
+{% if mode == 'year' or mode == 'month' %}
+<div class="legend"><span class="chip low">0–54 coperti</span><span class="chip mid">55–82 coperti</span><span class="chip high">83+ coperti</span><span class="chip closed">Chiuso</span></div>
+{% endif %}
+</section>
+{% endblock %}

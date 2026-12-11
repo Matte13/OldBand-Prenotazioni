@@ -1,0 +1,6 @@
+Django>=5.2,<5.3
+psycopg[binary]>=3.2,<3.4
+reportlab>=4.4,<5
+gunicorn>=23,<26
+whitenoise>=6.9,<7
+phonenumbers>=9,<10

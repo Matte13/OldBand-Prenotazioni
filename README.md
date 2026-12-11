@@ -1,0 +1,52 @@
+# Old Band — Agenda prenotazioni
+
+**Versione 1.0.0.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+
+## Prova locale
+
+Da un terminale nella cartella del repository, con Python 3.12:
+
+```sh
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py init_admin
+.venv/bin/python manage.py runserver
+```
+
+Su Windows usa `.venv\Scripts\python.exe` al posto di `.venv/bin/python`. Apri <http://127.0.0.1:8000> e accedi come **admin / admin**. L'avvio locale usa SQLite e resta su localhost. Non usare il server di sviluppo sulla rete del locale o su Internet. L'installazione di produzione richiede segreti propri e una password non banale. Per aggiungere utenti usa `/admin/`: anche un utente normale può lavorare sulle prenotazioni. Gli utenti staff possono gestire le chiusure; il superutente può amministrare gli account.
+
+## Installazione su Aruba Linux, 4 GB
+
+1. Installa Docker Engine e il plugin Docker Compose sulla distribuzione del VPS. Clona questo repository via SSH o HTTPS.
+2. Quando conosci il dominio, crea un record DNS **A** di un sottodominio verso l'IPv4 del VPS. Lascia invariati i record del sito principale. Usa **AAAA** solo se hai configurato IPv6. Per emettere il certificato, Caddy deve poter ricevere traffico TCP su porte 80 e 443.
+3. Copia `.env.example` in `.env` e proteggi il file con `chmod 600 .env`. Imposta lo stesso sottodominio in `APP_DOMAIN`, `ALLOWED_HOSTS` e in `CSRF_TRUSTED_ORIGINS` con prefisso `https://`. Per `DJANGO_SECRET_KEY` usa almeno 50 caratteri casuali (es. `openssl rand -hex 32`). Imposta una password PostgreSQL lunga e casuale e una password amministratore unica e robusta. Tieni `WA_ENABLED=0` durante la prima installazione.
+4. Esegui `docker compose up -d --build`; controlla `docker compose ps` e `docker compose logs -f app proxy`. Apri `https://<sottodominio>/health/` e poi la pagina di accesso.
+5. Accedi con le credenziali impostate. Il bootstrap crea l'account solo se manca. Per cambiare la password in seguito usa `docker compose exec app python manage.py changepassword admin`.
+
+Il database vive in un volume PostgreSQL e resta accessibile solo nella rete Docker. Per un backup usa `docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > oldband-backup.sql`. Conserva una copia cifrata fuori dal VPS e prova il ripristino su un database separato. Per aggiornare, fai il backup, acquisisci la versione desiderata e riesegui `docker compose up -d --build`. Il layout combina Bootstrap e stili originali basati sui mockup; la foto e il logo provengono dal sito ufficiale Old Band e vengono caricati dal suo dominio. Bootstrap è caricato da jsDelivr.
+
+## Regole dell'agenda
+
+- Orari 19:00–22:15 ogni 15 minuti, preavviso automatico di 15 minuti, 20 coperti per fascia e 110 per serata.
+- Una tavolata è un gruppo da almeno 10. Normalmente massimo 12 per gruppo e una tavolata per fascia. Se ciascuna delle due fasce precedenti ha una tavolata, il massimo per gruppo scende a 8.
+- Le date chiuse bloccano le nuove prenotazioni. Una chiusura con prenotazioni richiede conferma e conserva le prenotazioni già registrate.
+- Le eccezioni ai limiti sono esplicite nel form staff. Duplicati per nome normalizzato, telefono, data e fascia restano bloccati. Gli spostamenti mantengono la prenotazione originale se la nuova fascia non è disponibile.
+- Il calendario mensile usa verde fino a 54, giallo da 55 a 82, rosso da 83 e grigio per i giorni chiusi. Dalla vista Giorno si vedono nomi e posti in ogni fascia e si scarica il PDF di tutta la serata.
+
+## Grandstream UCM6302A
+
+In **Basic Call Features → IVR → Basic Settings**, abilita **IVR Webhook**, scegli le notifiche **DTMF** e lascia **Call Control** disattivato. Il Target URL è `https://<sottodominio>/api/webhooks/grandstream/`. Configura nome utente e password del webhook negli stessi campi del centralino e in `PBX_USER` e `PBX_PASSWORD`. In `PBX_IVR` imposta l'`action_type` esatto catturato durante il collaudo, ad esempio `IVR[7000]`. Il pannello UCM resta sulla LAN.
+
+Fai riprodurre al menu il testo di consenso già concordato. L'app accetta `callDTMF` con tasto 1, sessione e numero compatibile, deduplica per sessione e accoda l'invito. Le notifiche di ingresso/uscita dall'IVR non avviano invii. La configurazione degli orari e del mancato riscontro rimane nel centralino. Documento ufficiale: <https://documentation.grandstream.com/knowledge-base/ivr-webhook-user-guide/>.
+
+## WhatsApp Business
+
+1. Verifica la modalità Coexistence per il numero attivo oppure usa il numero Meta di test. Non migrare il numero del locale prima del collaudo.
+2. Configura callback `https://<sottodominio>/api/webhooks/whatsapp/` e sottoscrivi `messages`. Imposta `WA_VERIFY` con un token casuale uguale alla configurazione Meta. Imposta secret dell'app, token, phone number ID e versione Graph in `.env`. Le richieste POST vengono controllate tramite firma HMAC e phone number ID.
+3. Fai approvare il modello iniziale e imposta `WA_TEMPLATE` e `WA_LANGUAGE`. Per un pulsante di risposta rapida imposta il testo **Prenota**; se Meta rende necessario un parametro, adatta il corpo del modello alla configurazione approvata. Il bot accetta il comando PRENOTA, oltre a SPOSTA, CANCELLA e MENU, e gestisce gli orari disponibili via chat.
+4. Dopo le prove su numero autorizzato, imposta `WA_ENABLED=1` e riavvia app e worker con `docker compose up -d`. La coda scarta invii oltre 15 minuti e non ritenta automaticamente una risposta ambigua di Meta. Controlla gli invii dall'admin e i log del worker. Una risposta accettata da Meta non è una ricevuta di consegna al cliente.
+
+## Verifiche
+
+`python manage.py test` controlla autenticazione, calendario, capienze, PDF e webhook con dati fittizi. Prima di aprire ai clienti prova una chiamata reale via FXO, un tasto diverso da 1, un numero nascosto, una notifica ripetuta e la continuità del fisso ad Aruba irraggiungibile. Verifica infine invito, prenotazione, spostamento e cancellazione con il numero WhatsApp di test.

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Dettaglio prenotazione{% endblock %}
+{% block content %}
+<a href="{% url 'calendar' %}?view=day&amp;date={{ item.day_id|date:'Y-m-d' }}">‹ Agenda della giornata</a>
+<h1 class="mt-3">Dettaglio prenotazione</h1>
+<section class="panel editor mt-3">
+<h2>{{ item.name }}</h2>
+<dl class="details">
+<dt>Telefono</dt><dd><a href="tel:{{ item.phone }}">{{ item.phone }}</a></dd>
+<dt>Data e orario</dt><dd>{{ item.day_id|date:"j F Y" }} · {{ item.slot|time:"H:i" }}</dd>
+<dt>Persone</dt><dd>{{ item.guests }}</dd>
+<dt>Note</dt><dd>{{ item.notes|default:"—"|linebreaksbr }}</dd>
+</dl>
+<div class="d-flex flex-wrap gap-3"><a class="btn btn-primary" href="{% url 'edit' item.pk %}">Modifica o sposta</a>
+<details class="action-detail"><summary class="btn btn-outline-danger">Cancella prenotazione</summary><form action="{% url 'cancel' item.pk %}" method="post" class="confirm-box">{% csrf_token %}<p>I posti torneranno disponibili.</p><button class="btn btn-danger">Conferma cancellazione</button></form></details>
+</div>
+</section>
+{% endblock %}
