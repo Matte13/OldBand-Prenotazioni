@@ -10,9 +10,15 @@
 </head>
 <body>
 {% block body %}
-<header class="topbar"><div class="shell d-flex align-items-center justify-content-between gap-3">
+<header class="topbar"><div class="shell topbar-inner">
 <a class="brand d-flex align-items-center gap-3" href="{% url 'calendar' %}"><img src="{% static 'brand/logo.png' %}" alt=""><span><strong>Old Band</strong><small>Steak House - Pizzeria - Food &amp; Drink</small></span></a>
-<form method="post" action="{% url 'logout' %}" class="d-flex align-items-center gap-3">{% csrf_token %}<span class="d-none d-md-inline fw-semibold">{{ request.user.username }}</span>{% if request.user.is_staff %}<a class="btn btn-light btn-sm" href="{% url 'continuity' %}">Continuità</a>{% endif %}<button class="btn btn-outline-secondary btn-sm">Esci</button></form>
+<form method="post" action="{% url 'logout' %}" class="topbar-actions">{% csrf_token %}
+<span class="d-none d-md-inline fw-semibold">{{ request.user.username }}</span>
+{% if request.user.is_staff %}
+<a class="btn btn-light btn-sm" href="{% url 'continuity' %}"{% if request.resolver_match.url_name == 'continuity' %} aria-current="page"{% endif %}>Modalità manuale</a>
+<a class="btn btn-light btn-sm" href="{% url 'statistics' %}"{% if request.resolver_match.url_name == 'statistics' %} aria-current="page"{% endif %}>Statistiche</a>
+{% endif %}
+<button class="btn btn-outline-secondary btn-sm">Esci</button></form>
 </div></header>
 <main class="shell py-4">
 {% if sample_data %}<div class="alert alert-info py-2" role="status">Archivio di prova · <a href="{% url 'calendar' %}?view=month&amp;date=2026-12-01">Dicembre 2026</a></div>{% endif %}

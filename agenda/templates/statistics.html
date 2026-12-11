@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Statistiche{% endblock %}
+{% block content %}
+<div class="calendar-heading">
+<h1>Statistiche</h1>
+<a class="btn btn-light" href="{{ calendar_href }}">Torna al calendario</a>
+</div>
+<section class="panel">
+<header class="panel-head report-head">
+<h2>{{ title }}</h2>
+<div class="d-flex flex-wrap gap-2">
+<nav class="d-flex gap-1" aria-label="Periodo delle statistiche">
+<a class="btn {% if not monthly %}btn-primary{% else %}btn-light{% endif %}" href="{{ annual_url }}"{% if not monthly %} aria-current="page"{% endif %}>Anno</a>
+<a class="btn {% if monthly %}btn-primary{% else %}btn-light{% endif %}" href="{{ monthly_url }}"{% if monthly %} aria-current="page"{% endif %}>Mese</a>
+</nav>
+<a class="btn btn-light" aria-label="Periodo precedente" href="{{ previous }}">‹</a>
+<a class="btn btn-light" aria-label="Periodo successivo" href="{{ following }}">›</a>
+<a class="btn btn-light" href="{{ today }}">Periodo corrente</a>
+</div>
+</header>
+<div class="report-totals">
+<div><span>Prenotazioni</span><strong>{{ bookings }}</strong></div>
+<div><span>Coperti prenotati</span><strong>{{ guests }}</strong></div>
+<div><span>Riempimento medio</span><strong>{% if percent != None %}{{ percent|floatformat:"-1" }}%{% else %}—{% endif %}</strong></div>
+</div>
+<div class="report-charts">
+<section class="report-chart" aria-labelledby="bookings-chart">
+<h3 id="bookings-chart">Prenotazioni per {% if monthly %}settimana{% else %}mese{% endif %}</h3>
+<p>Le prenotazioni sono conteggiate per data del tavolo.</p>
+{% if not bookings %}<p class="report-empty">Nessuna prenotazione nel periodo.</p>{% endif %}
+<ul>
+{% for item in periods %}
+<li><a href="{{ item.href }}">{{ item.label }}</a><div class="report-track" aria-hidden="true"><div class="report-bar" style="--width:{{ item.booking_width|stringformat:'d' }}%"></div></div><strong>{{ item.bookings }}</strong></li>
+{% endfor %}
+</ul>
+</section>
+<section class="report-chart" aria-labelledby="fill-chart">
+<h3 id="fill-chart">Riempimento per {% if monthly %}settimana{% else %}mese{% endif %}</h3>
+<p>Coperti prenotati rispetto ai 110 posti per serata aperta.</p>
+<ul>
+{% for item in periods %}
+<li><a href="{{ item.href }}">{{ item.label }}</a><div class="report-track" aria-hidden="true"><div class="report-bar report-bar-fill" style="--width:{{ item.fill_width|stringformat:'d' }}%"></div></div><strong>{% if item.percent != None %}{{ item.percent|floatformat:"-1" }}%{% else %}—{% endif %}</strong></li>
+{% endfor %}
+</ul>
+</section>
+</div>
+<p class="report-note">Il periodo comprende anche le date future. I giorni chiusi sono esclusi dal calcolo del riempimento. Le prenotazioni cancellate sono escluse dai conteggi.</p>
+</section>
+{% endblock %}

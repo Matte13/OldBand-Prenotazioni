@@ -1,6 +1,6 @@
 # Old Band — Agenda prenotazioni
 
-**Versione 1.0.4.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+**Versione 1.0.5.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
 
 ## Prova locale
 
@@ -53,11 +53,11 @@ Fai riprodurre al menu il testo di consenso già concordato. L'app accetta `call
 
 ## Continuità del servizio
 
-Dal menu **Continuità**, un utente staff può attivare **Solo prenotazioni manuali**. Il calendario e il PDF restano utilizzabili. L'app sospende gli inviti e la conversazione automatica su WhatsApp, conserva le prenotazioni già registrate e non ripropone gli inviti scartati al ritorno alla modalità normale. Un invio già trasmesso non è richiamabile.
+Dal menu **Modalità manuale**, un utente staff può attivare **Solo prenotazioni manuali**. Il calendario e il PDF restano utilizzabili. L'app sospende gli inviti e la conversazione automatica su WhatsApp, conserva le prenotazioni già registrate e non ripropone gli inviti scartati al ritorno alla modalità normale. Un invio già trasmesso non è richiamabile.
 
 Per ripristinare il fisso, sposta il cavo del telefono da **FXS1** del Grandstream a **Phone1** del modem TIM dopo avere scollegato da Phone1 il cavo diretto a FXO1. Il modem e la linea TIM devono essere operativi. Se anche l'agenda Aruba è irraggiungibile, usa il PDF recente e annota a parte le nuove richieste da verificare al ripristino.
 
-Il [foglio A4 per il personale](agenda/static/foglio-emergenza-a4.pdf) è scaricabile anche dalla schermata Continuità. Stampane una copia e compila indirizzo, referente e posizione del PDF della serata.
+Il [foglio A4 per il personale](agenda/static/foglio-emergenza-a4.pdf) è scaricabile anche dalla schermata Modalità manuale. Stampane una copia e compila indirizzo, referente e posizione del PDF della serata.
 
 ## Calendario occupato per le prove locali
 
@@ -83,3 +83,12 @@ Dopo il login si apre la vista **Giorno** sulla data corrente in ora italiana.
 In tutte le viste, **+ Aggiungi prenotazione** apre il modulo con la data corrente
 del calendario. Le chiusure si modificano dalla schermata **Chiusure**. Il PDF
 della serata mostra il logo, i nomi e il numero di persone per fascia.
+
+## Statistiche
+
+Dal menu **Statistiche**, un utente staff può navigare tra gli anni e aprire i singoli mesi.
+Il riepilogo mostra prenotazioni attive, coperti prenotati e riempimento medio. L'anno
+confronta i mesi, il mese confronta le settimane (tagliate sui confini del mese).
+Il riempimento divide i coperti prenotati nelle date aperte per 110 volte le serate
+aperte del periodo, comprese quelle future. È un indicatore di prenotazione e non misura
+le presenze effettive.

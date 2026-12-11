@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Continuità delle prenotazioni{% endblock %}
+{% block title %}Modalità manuale{% endblock %}
 {% block content %}
 <a href="{% url 'calendar' %}">‹ Calendario</a>
-<h1 class="mt-3">Continuità delle prenotazioni</h1>
+<h1 class="mt-3">Modalità manuale</h1>
 <section class="panel editor mt-3">
 <h2>{% if manual_only %}Solo prenotazioni manuali{% else %}Modalità normale{% endif %}</h2>
 <p class="mt-3">Puoi sempre inserire una prenotazione dal calendario. La modalità manuale sospende le risposte e gli invii automatici WhatsApp. Le notifiche e gli inviti sospesi durante il guasto non partiranno alla riattivazione.</p>

@@ -1,4 +1,5 @@
 import calendar
+from collections import Counter
 import io
 from itertools import groupby
 from datetime import date, timedelta
@@ -9,6 +10,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Count, Sum
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -118,6 +120,69 @@ def agenda(request):
                               "href": f'{entry["href"]}#fascia-{slot:%H%M}'})
             data["rows"].append((slot, cells))
     return render(request, "agenda.html", data)
+
+
+@login_required
+def statistics(request):
+    if not request.user.is_staff:
+        raise Http404
+
+    day = nav_date(request.GET.get("date")).replace(day=1)
+    monthly = request.GET.get("view") == "month"
+    start = day if monthly else day.replace(month=1)
+    stop = month_offset(start, 1 if monthly else 12)
+
+    def report_url(d, month=monthly):
+        mode = "month" if month else "year"
+        return f'{reverse("statistics")}?view={mode}&date={d.isoformat()}'
+
+    closed = set(Day.objects.filter(date__gte=start, date__lt=stop, closed=True).values_list("date", flat=True))
+    totals = {
+        row["day_id"]: (row["bookings"], row["guests"])
+        for row in Booking.objects.filter(day_id__gte=start, day_id__lt=stop, cancelled=False)
+        .order_by().values("day_id").annotate(bookings=Count("pk"), guests=Sum("guests"))
+    }
+    summary = Counter()
+    periods = []
+    cursor = start
+    while cursor < stop:
+        if monthly:
+            boundary = min(stop, cursor + timedelta(days=7 - cursor.weekday()))
+            last = boundary - timedelta(days=1)
+            label = f"{cursor.day:02d}–{last.day:02d} {MONTHS[start.month - 1][:3]}" if cursor != last else f"{cursor.day:02d} {MONTHS[start.month - 1][:3]}"
+            href = calendar_url(cursor, "week")
+        else:
+            boundary = month_offset(cursor, 1)
+            label = MONTHS[cursor.month - 1].capitalize()
+            href = report_url(cursor, month=True)
+        period = Counter()
+        for index in range((boundary - cursor).days):
+            current = cursor + timedelta(days=index)
+            count, guests = totals.get(current, (0, 0))
+            period.update(bookings=count, guests=guests)
+            if current not in closed:
+                period.update(open_days=1, open_guests=guests)
+        summary.update(period)
+        capacity = period["open_days"] * NIGHT_LIMIT
+        percent = 100 * period["open_guests"] / capacity if capacity else None
+        periods.append({"label": label, "href": href, **period, "percent": percent,
+                        "fill_width": round(min(percent or 0, 100))})
+        cursor = boundary
+
+    max_bookings = max(1, *(item["bookings"] for item in periods))
+    for item in periods:
+        item["booking_width"] = round(100 * item["bookings"] / max_bookings)
+    capacity = summary["open_days"] * NIGHT_LIMIT
+    return render(request, "statistics.html", {
+        "title": f"{MONTHS[day.month - 1].capitalize()} {day.year}" if monthly else str(day.year),
+        "monthly": monthly, "periods": periods,
+        "bookings": summary["bookings"], "guests": summary["guests"], "open_days": summary["open_days"],
+        "percent": 100 * summary["open_guests"] / capacity if capacity else None,
+        "previous": report_url(month_offset(start, -1 if monthly else -12)),
+        "following": report_url(stop), "today": report_url(timezone.localdate()),
+        "annual_url": report_url(day, month=False), "monthly_url": report_url(day, month=True),
+        "calendar_href": calendar_url(start, "month" if monthly else "year"),
+    })
 
 
 class BookingForm(forms.Form):
