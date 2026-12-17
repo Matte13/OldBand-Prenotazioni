@@ -15,7 +15,8 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
@@ -58,6 +59,7 @@ def occupancy(guests, capacity, closed=False):
 
 
 @login_required
+@never_cache
 def agenda(request):
     day = nav_date(request.GET.get("date"))
     mode = request.GET.get("view", "day")
@@ -222,8 +224,12 @@ def edit_booking(request, pk=None):
 
 
 @login_required
+@require_http_methods(["GET", "HEAD", "POST"])
 def detail(request, pk):
     item = get_object_or_404(Booking, pk=pk, cancelled=False)
+    if request.method == "POST":
+        Booking.objects.filter(pk=item.pk, cancelled=False, seen_at__isnull=True).update(seen_at=timezone.now())
+        return redirect("detail", pk=item.pk)
     return render(request, "detail.html", {"item": item})
 
 

@@ -15,6 +15,7 @@ class Booking(models.Model):
     phone = models.CharField(max_length=20)
     guests = models.PositiveSmallIntegerField()
     notes = models.TextField(blank=True, max_length=1000)
+    seen_at = models.DateTimeField(null=True, blank=True, editable=False)
     cancelled = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
 

@@ -57,12 +57,20 @@
 <span class="chip {{ current.status }}">{% if current.closed %}Chiuso · {% endif %}{{ current.count }} / 110 coperti</span>
 <a class="btn btn-light" href="{% url 'pdf' day|date:'Y-m-d' %}">Scarica PDF</a>
 </div>
+<script>
+window.addEventListener("pageshow", function (event) {
+    if (event.persisted) window.location.reload();
+});
+</script>
 <div class="day-grid">
 {% for time, entries in rows %}{% for cell in entries %}
 <section class="day-slot" id="fascia-{{ time|time:'Hi' }}">
 <header><h3>{{ time|time:"H:i" }}</h3>{% if cell.items %}<span class="chip {{ cell.status }}">{{ cell.items|length }} pren. · {{ cell.total }} pers.</span>{% endif %}</header>
 {% if cell.items %}<div class="booking-cards">
-{% for item in cell.items %}<a class="booking-card" href="{% url 'detail' item.pk %}"><strong>{{ item.name }}</strong><span>{{ item.guests }} {% if item.guests == 1 %}persona{% else %}persone{% endif %}</span></a>{% endfor %}
+{% for item in cell.items %}<form class="booking-card-form" method="post" action="{% url 'detail' item.pk %}">
+{% csrf_token %}
+<button type="submit" class="booking-card {% if item.seen_at %}booking-card-read{% else %}booking-card-unread{% endif %}"><strong>{{ item.name }}</strong><span>{{ item.guests }} {% if item.guests == 1 %}persona{% else %}persone{% endif %}</span><span class="visually-hidden">{% if item.seen_at %}Letta{% else %}Da leggere{% endif %}</span></button>
+</form>{% endfor %}
 </div>{% else %}<p class="slot-empty">{% if cell.closed %}Locale chiuso{% else %}Nessuna prenotazione{% endif %}</p>{% endif %}
 </section>
 {% endfor %}{% endfor %}
