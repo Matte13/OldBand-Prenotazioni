@@ -8,10 +8,34 @@
     <img class="login-logo" src="{% static 'brand/logo.png' %}" alt="Old Band">
     {% if form.errors %}<div class="alert alert-danger" role="alert">Nome utente o password non validi.</div>{% endif %}
     <div class="mb-3"><label class="form-label fw-semibold" for="login-user">Nome utente</label><input id="login-user" class="form-control" name="username" autocomplete="username" required autofocus></div>
-    <div class="mb-3"><label class="form-label fw-semibold" for="login-password">Password</label><input id="login-password" class="form-control" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="mb-3"><label class="form-label fw-semibold" for="login-password">Password</label>
+      <div class="position-relative">
+        <input id="login-password" class="form-control pe-5" name="password" type="password" autocomplete="current-password" required>
+        <button type="button" class="btn position-absolute top-50 end-0 translate-middle-y text-secondary"
+                id="toggle-password" aria-controls="login-password" aria-label="Mostra password" title="Mostra password">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/>
+            <circle cx="12" cy="12" r="3"/>
+            <path id="eye-slash" d="M3 3L21 21" class="d-none"/>
+          </svg>
+        </button>
+      </div>
+    </div>
     <input type="hidden" name="next" value="{{ next }}">
     <button class="btn btn-primary w-100">Accedi</button>
     <div class="text-secondary text-center small mt-3">© Old Band · v{{ app_version }}</div>
   </form>
 </main>
+<script>
+  const password = document.getElementById("login-password");
+  const toggle = document.getElementById("toggle-password");
+  function setVisible(visible) {
+    password.type = visible ? "text" : "password";
+    toggle.title = visible ? "Nascondi password" : "Mostra password";
+    toggle.setAttribute("aria-label", toggle.title);
+    document.getElementById("eye-slash").classList.toggle("d-none", !visible);
+  }
+  toggle.addEventListener("click", () => setVisible(password.type === "password"));
+  window.addEventListener("pagehide", () => setVisible(false));
+</script>
 {% endblock %}
