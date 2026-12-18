@@ -68,6 +68,16 @@ class AgendaTests(TestCase):
         self.client.force_login(User.objects.get(username="claudio"))
         self.assertEqual(self.client.get(reverse("closures")).status_code, 200)
 
+    def test_today_opens_current_day_from_all_views(self):
+        self.client.force_login(get_user_model().objects.create_user("calendar-reader"))
+        for mode in ("month", "year", "week", "day"):
+            with self.subTest(mode=mode):
+                page = self.client.get("/", {"view": mode, "date": self.day.isoformat()})
+                self.assertContains(page, 'href="/">Oggi</a>')
+                result = self.client.get(page.context["today"])
+                self.assertEqual(result.context["mode"], "day")
+                self.assertEqual(result.context["day"], timezone.localdate())
+
     def test_duplicates_and_cancel(self):
         first = self.booking()
         with self.assertRaisesRegex(BookingError, "già una"):

@@ -118,7 +118,7 @@ def agenda(request):
         "navigation": [(label, calendar_url(day, view), view == mode) for view, label in
                        [("year", "Anno"), ("month", "Mese"), ("week", "Settimana"), ("day", "Giorno")]],
         "previous": calendar_url(prev, mode), "following": calendar_url(following, mode),
-        "today": calendar_url(timezone.localdate(), mode)}
+        "today": reverse("calendar")}
     if mode == "year":
         data["months"] = [(MONTHS[m-1], calendar_url(date(day.year,m,1),"month"), month_grid(m)) for m in range(1,13)]
     elif mode == "month":
