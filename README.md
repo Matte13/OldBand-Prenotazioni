@@ -1,6 +1,10 @@
 # Old Band — Agenda prenotazioni
 
-**Versione 1.0.7.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+**Versione 1.0.8.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+
+## Account del locale
+
+Esegui `docker compose exec app python manage.py init_locale` e scegli password distinte. Il comando crea gli account mancanti. Claudio gestisce anche chiusure, modalità manuale e statistiche. Staff gestisce le prenotazioni e stampa. Il gruppo Consultazione permette al padre di vedere agenda e statistiche senza segnare le prenotazioni come lette. Mantieni papa nel gruppo. Le operazioni manuali sono registrate nel registro amministrativo Django con account e data.
 
 ## Prova locale
 

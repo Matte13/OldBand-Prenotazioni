@@ -11,8 +11,10 @@
 <dt>Persone</dt><dd>{{ item.guests }}</dd>
 <dt>Note</dt><dd>{{ item.notes|default:"—"|linebreaksbr }}</dd>
 </dl>
+{% if not viewer %}
 <div class="d-flex flex-wrap gap-3"><a class="btn btn-primary" href="{% url 'edit' item.pk %}">Modifica o sposta</a>
 <details class="action-detail"><summary class="btn btn-outline-danger">Cancella prenotazione</summary><form action="{% url 'cancel' item.pk %}" method="post" class="confirm-box">{% csrf_token %}<p>I posti torneranno disponibili.</p><button class="btn btn-danger">Conferma cancellazione</button></form></details>
 </div>
+{% endif %}
 </section>
 {% endblock %}

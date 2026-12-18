@@ -8,6 +8,7 @@ from xml.sax.saxutils import escape
 from django import forms
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, Sum
@@ -30,8 +31,22 @@ MONTHS = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ot
 WEEKDAYS = ("Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom")
 
 
+def viewer(request):
+    if not hasattr(request, "_agenda_viewer"):
+        user = request.user
+        request._agenda_viewer = user.is_authenticated and user.groups.filter(name="Consultazione").exists()
+    return request._agenda_viewer
+
+
+def record_action(request, booking, flag, description):
+    LogEntry.objects.log_actions(
+        user_id=request.user.pk, queryset=[booking],
+        action_flag=flag, change_message=description,
+    )
+
+
 def version_context(request):
-    return {"app_version": settings.VERSION, "sample_data": settings.SAMPLE_DATA,
+    return {"viewer": viewer(request), "app_version": settings.VERSION, "sample_data": settings.SAMPLE_DATA,
         "manual_only": request.user.is_authenticated and ServiceMode.is_manual()}
 
 
@@ -126,7 +141,7 @@ def agenda(request):
 
 @login_required
 def statistics(request):
-    if not request.user.is_staff:
+    if not (viewer(request) or request.user.is_staff):
         raise Http404
 
     day = nav_date(request.GET.get("date")).replace(day=1)
@@ -206,6 +221,8 @@ class BookingForm(forms.Form):
 
 @login_required
 def edit_booking(request, pk=None):
+    if viewer(request):
+        raise Http404
     item = get_object_or_404(Booking, pk=pk, cancelled=False) if pk else None
     initial = {"date": nav_date(request.GET.get("date")), "guests": 2, "slot": "19:00"}
     if item:
@@ -214,7 +231,10 @@ def edit_booking(request, pk=None):
     form = BookingForm(request.POST if request.method == "POST" else None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
-            saved = save_booking(**form.cleaned_data, booking_id=pk)
+            with transaction.atomic():
+                saved = save_booking(**form.cleaned_data, booking_id=pk)
+                record_action(request, saved, CHANGE if pk else ADDITION,
+                              "Modifica prenotazione" if pk else "Nuova prenotazione")
         except BookingError as err:
             form.add_error(None, str(err))
         else:
@@ -228,6 +248,8 @@ def edit_booking(request, pk=None):
 def detail(request, pk):
     item = get_object_or_404(Booking, pk=pk, cancelled=False)
     if request.method == "POST":
+        if viewer(request):
+            raise Http404
         Booking.objects.filter(pk=item.pk, cancelled=False, seen_at__isnull=True).update(seen_at=timezone.now())
         return redirect("detail", pk=item.pk)
     return render(request, "detail.html", {"item": item})
@@ -236,15 +258,19 @@ def detail(request, pk):
 @login_required
 @require_POST
 def cancel(request, pk):
+    if viewer(request):
+        raise Http404
     b = get_object_or_404(Booking, pk=pk, cancelled=False)
-    cancel_booking(pk)
+    with transaction.atomic():
+        if cancel_booking(pk):
+            record_action(request, b, DELETION, "Cancellazione prenotazione")
     messages.success(request, "Prenotazione cancellata.")
     return redirect(calendar_url(b.day_id))
 
 
 @login_required
 def continuity(request):
-    if not request.user.is_staff:
+    if viewer(request) or not request.user.is_staff:
         raise Http404
     if request.method == "POST":
         choice = request.POST.get("mode")
@@ -258,7 +284,7 @@ def continuity(request):
 
 @login_required
 def closures(request):
-    if not request.user.is_staff:
+    if viewer(request) or not request.user.is_staff:
         raise Http404
     day = nav_date(request.GET.get("date")).replace(day=1)
     end = month_offset(day, 1)
@@ -274,7 +300,7 @@ def closures(request):
 @require_POST
 @transaction.atomic
 def closure(request):
-    if not request.user.is_staff:
+    if viewer(request) or not request.user.is_staff:
         raise Http404
     day = nav_date(request.POST.get("date"))
     redirect_to = (reverse("closures") + f"?date={day.isoformat()}"
@@ -293,6 +319,8 @@ def closure(request):
 
 @login_required
 def pdf(request, day):
+    if viewer(request):
+        raise Http404
     day = nav_date(day)
     bookings = Booking.objects.filter(day_id=day, cancelled=False)
     styles = getSampleStyleSheet()

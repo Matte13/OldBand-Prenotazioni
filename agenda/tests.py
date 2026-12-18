@@ -28,6 +28,46 @@ class AgendaTests(TestCase):
     def booking(self, name="Marta Rossi", guests=4, slot=SLOTS[0], **kwargs):
         return save_booking(date=self.day, slot=slot, name=name, phone=PHONE, guests=guests, **kwargs)
 
+    def test_login_limit(self):
+        from agenda.login_limit import LoginLimit
+        cache = LoginLimit(None).failures
+        address = "192.0.2.99"
+        self.addCleanup(cache.delete, address)
+        cache.set(address, 10)
+        for url in ("/admin/login/", "/accesso/"):
+            self.assertEqual(self.client.post(url, HTTP_X_FORWARDED_FOR=address).status_code, 429)
+
+    def test_locale_roles(self):
+        from django.contrib.admin.models import LogEntry
+        from django.core.management import call_command
+
+        with patch("agenda.management.commands.init_locale.getpass", return_value="example-test-9281"):
+            call_command("init_locale")
+        item = self.booking()
+        User = get_user_model()
+        self.client.force_login(User.objects.get(username="papa"))
+        page = self.client.get("/", {"view": "day", "date": self.day.isoformat()})
+        self.assertNotContains(page, "Aggiungi prenotazione")
+        self.assertContains(page, "Marta Rossi")
+        detail = reverse("detail", args=[item.pk])
+        cancel = reverse("cancel", args=[item.pk])
+        self.assertNotContains(self.client.get(detail), "Modifica o sposta")
+        self.assertEqual(self.client.get(reverse("statistics")).status_code, 200)
+        for url in (detail, cancel, reverse("new"), reverse("edit", args=[item.pk]),
+                    reverse("closure"), reverse("pdf", args=[self.day.isoformat()])):
+            self.assertEqual(self.client.post(url).status_code, 404)
+        item.refresh_from_db()
+        self.assertIsNone(item.seen_at)
+        self.client.force_login(User.objects.get(username="staff"))
+        self.assertEqual(self.client.get(reverse("statistics")).status_code, 404)
+        self.client.post(detail)
+        item.refresh_from_db()
+        self.assertIsNotNone(item.seen_at)
+        self.assertEqual(self.client.post(cancel).status_code, 302)
+        self.assertEqual(LogEntry.objects.get().user.username, "staff")
+        self.client.force_login(User.objects.get(username="claudio"))
+        self.assertEqual(self.client.get(reverse("closures")).status_code, 200)
+
     def test_duplicates_and_cancel(self):
         first = self.booking()
         with self.assertRaisesRegex(BookingError, "già una"):

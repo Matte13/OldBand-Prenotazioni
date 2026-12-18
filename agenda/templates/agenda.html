@@ -3,8 +3,8 @@
 <div class="calendar-heading">
 <h1>Calendario</h1>
 <div class="calendar-actions">
-{% if request.user.is_staff and mode == 'year' or request.user.is_staff and mode == 'month' %}<a class="btn btn-light" href="{% url 'closures' %}?date={{ day|date:'Y-m-d' }}">Chiusure</a>{% endif %}
-<a class="btn btn-primary" href="{% url 'new' %}?date={{ day|date:'Y-m-d' }}">+ Aggiungi prenotazione</a>
+{% if request.user.is_staff and not viewer and mode == 'year' or request.user.is_staff and not viewer and mode == 'month' %}<a class="btn btn-light" href="{% url 'closures' %}?date={{ day|date:'Y-m-d' }}">Chiusure</a>{% endif %}
+{% if not viewer %}<a class="btn btn-primary" href="{% url 'new' %}?date={{ day|date:'Y-m-d' }}">+ Aggiungi prenotazione</a>{% endif %}
 <nav class="view-switch" aria-label="Vista calendario">
 {% for label, href, selected in navigation %}<a class="btn {% if selected %}btn-primary{% else %}btn-light{% endif %}" href="{{ href }}"{% if selected %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
@@ -55,7 +55,7 @@
 {% else %}
 <div class="day-head d-flex align-items-center justify-content-between flex-wrap gap-2">
 <span class="chip {{ current.status }}">{% if current.closed %}Chiuso · {% endif %}{{ current.count }} / 110 coperti</span>
-<a class="btn btn-light" href="{% url 'pdf' day|date:'Y-m-d' %}">Scarica PDF</a>
+{% if not viewer %}<a class="btn btn-light" href="{% url 'pdf' day|date:'Y-m-d' %}">Scarica PDF</a>{% endif %}
 </div>
 <script>
 window.addEventListener("pageshow", function (event) {
@@ -67,8 +67,8 @@ window.addEventListener("pageshow", function (event) {
 <section class="day-slot" id="fascia-{{ time|time:'Hi' }}">
 <header><h3>{{ time|time:"H:i" }}</h3>{% if cell.items %}<span class="chip {{ cell.status }}">{{ cell.items|length }} pren. · {{ cell.total }} pers.</span>{% endif %}</header>
 {% if cell.items %}<div class="booking-cards">
-{% for item in cell.items %}<form class="booking-card-form" method="post" action="{% url 'detail' item.pk %}">
-{% csrf_token %}
+{% for item in cell.items %}<form class="booking-card-form" method="{% if viewer %}get{% else %}post{% endif %}" action="{% url 'detail' item.pk %}">
+{% if not viewer %}{% csrf_token %}{% endif %}
 <button type="submit" class="booking-card {% if item.seen_at %}booking-card-read{% else %}booking-card-unread{% endif %}"><strong>{{ item.name }}</strong><span>{{ item.guests }} {% if item.guests == 1 %}persona{% else %}persone{% endif %}</span><span class="visually-hidden">{% if item.seen_at %}Letta{% else %}Da leggere{% endif %}</span></button>
 </form>{% endfor %}
 </div>{% else %}<p class="slot-empty">{% if cell.closed %}Locale chiuso{% else %}Nessuna prenotazione{% endif %}</p>{% endif %}
