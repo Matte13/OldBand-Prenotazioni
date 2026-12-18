@@ -1,6 +1,6 @@
 # Old Band — Agenda prenotazioni
 
-**Versione 1.0.8.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
+**Versione 1.0.9.** Web app Django responsive con Bootstrap 5, PostgreSQL, quattro viste calendario, agenda giornaliera, gestione delle prenotazioni e delle chiusure, esportazione PDF e integrazioni Grandstream/WhatsApp. La versione visibile nel sito deriva dal file `VERSION`.
 
 ## Account del locale
 
@@ -96,3 +96,9 @@ confronta i mesi, il mese confronta le settimane (tagliate sui confini del mese)
 Il riempimento divide i coperti prenotati nelle date aperte per 110 volte le serate
 aperte del periodo, comprese quelle future. È un indicatore di prenotazione e non misura
 le presenze effettive.
+
+## Monitor VPS di area.oldband.it
+
+Da root in /opt/oldband eseguire `sh ops/install-monitor.sh`. Ogni minuto systemd controlla Docker, lo spazio libero su /var/lib e HTTPS locale con certificato valido. Dopo tre errori consecutivi sullo stesso container in esecuzione riprova il controllo e riavvia app o proxy al massimo una volta ogni 15 minuti. PostgreSQL e container fermi richiedono intervento manuale. Sotto il 15% di spazio libero registra un avviso. Il controllo locale esclude DNS pubblico e connettività esterna.
+
+Consultare `journalctl -u oldband-monitor.service -n 40` e `cat /var/lib/oldband-monitor/state.json`. Per sospendere usare `systemctl disable --now oldband-monitor.timer`.

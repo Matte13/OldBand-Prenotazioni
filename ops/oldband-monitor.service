@@ -1,0 +1,11 @@
+[Unit]
+Description=Controllo disponibilità Old Band
+After=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=oldband-monitor
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 /usr/local/sbin/oldband-monitor
+TimeoutStartSec=58
+UMask=0077
