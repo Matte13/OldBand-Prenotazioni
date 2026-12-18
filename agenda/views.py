@@ -329,13 +329,21 @@ def pdf(request, day):
     logo.hAlign = "CENTER"
     body = [logo, Paragraph(f"Old Band | Prenotazioni {day:%d/%m/%Y}", styles["Title"]), Spacer(1, 10)]
     for slot, members in groupby(bookings, key=lambda booking: booking.slot):
-        rows = [[slot.strftime("%H:%M"), "Persone"]]
-        rows.extend([Paragraph(escape(booking.name), styles["BodyText"]), str(booking.guests)] for booking in members)
-        table = Table(rows, colWidths=[430, 80], repeatRows=1)
+        rows = [[slot.strftime("%H:%M"), "Telefono", "Posti"]]
+        total = 0
+        for booking in members:
+            total += booking.guests
+            name = Paragraph(escape(booking.name), styles["BodyText"])
+            rows.append([name, booking.phone, str(booking.guests)])
+        rows.append(["Totale", "", str(total)])
+        table = Table(rows, colWidths=[270, 160, 80], repeatRows=1)
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eff2f8")),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+            ("ALIGN", (2, 0), (2, -1), "RIGHT"),
+            ("NOSPLIT", (0, -2), (-1, -1)),
+            ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+            ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#f5f7fa")),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("TOPPADDING", (0, 0), (-1, -1), 6),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
